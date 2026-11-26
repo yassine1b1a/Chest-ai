@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.4",
+  "request_id": "514b836506264b368be39169e42f93ca",
+  "error": {
+    "code": "out_of_distribution",
+    "message": "This image does not look like a chest CT slice the model was trained on, so no prediction was made."
+  }
+}

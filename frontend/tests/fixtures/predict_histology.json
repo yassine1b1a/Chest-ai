@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.4",
+  "request_id": "9c801efd05f64cc29c3d1b613889ea4d",
+  "modality": "histology",
+  "model": {
+    "modality": "histology",
+    "name": "onco-hist-effnet-b0",
+    "architecture": "efficientnet_b0",
+    "version": "12e9b1aab1ec",
+    "classes": [
+      "adenocarcinoma",
+      "normal",
+      "squamous_cell_carcinoma"
+    ],
+    "calibrated": true,
+    "temperature": 0.6934570074081421
+  },
+  "image": {
+    "width": 380,
+    "height": 400,
+    "sha256": "32d6e49998248a4258ba167294fcbf687f1bb01823ffaf1f8686943df13ab6ce"
+  },
+  "input_check": {
+    "status": "unchecked",
+    "score": null,
+    "threshold": null
+  },
+  "prediction": {
+    "label": "squamous_cell_carcinoma",
+    "display_name": "Squamous cell carcinoma",
+    "confidence": 0.460376,
+    "margin": 0.164891,
+    "probabilities": [
+      {
+        "label": "squamous_cell_carcinoma",
+        "display_name": "Squamous cell carcinoma",
+        "probability": 0.460376
+      },
+      {
+        "label": "normal",
+        "display_name": "Normal",
+        "probability": 0.295485
+      },
+      {
+        "label": "adenocarcinoma",
+        "display_name": "Adenocarcinoma",
+        "probability": 0.24414
+      }
+    ]
+  },
+  "review_recommended": true,
+  "review_reasons": [
+    "low_confidence",
+    "ambiguous_top_two"
+  ],
+  "warnings": [
+    "ood_guard_unavailable"
+  ],
+  "latency_ms": 39.58,
+  "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.4",
+  "request_id": "0570e58815884905a39d2ac72447eb52",
+  "analysis": {
+    "schema_version": "1.4",
+    "request_id": "0570e58815884905a39d2ac72447eb52",
+    "modality": "ct",
+    "model": {
+      "modality": "ct",
+      "name": "onco-ct-effnet-b0",
+      "architecture": "efficientnet_b0",
+      "version": "db4d900f2cec",
+      "classes": [
+        "adenocarcinoma",
+        "large_cell_carcinoma",
+        "normal",
+        "squamous_cell_carcinoma"
+      ],
+      "calibrated": true,
+      "temperature": 0.6237403750419617
+    },
+    "image": {
+      "width": 630,
+      "height": 630,
+      "sha256": "72c73d874d0a738aabcec7a062c7d162bd953011d060768f96f2c5d740857ea1"
+    },
+    "input_check": {
+      "status": "in_distribution",
+      "score": 4038.2784,
+      "threshold": 4275.4647
+    },
+    "prediction": {
+      "label": "normal",
+      "display_name": "Normal",
+      "confidence": 0.886464,
+      "margin": 0.822438,
+      "probabilities": [
+        {
+          "label": "normal",
+          "display_name": "Normal",
+          "probability": 0.886464
+        },
+        {
+          "label": "squamous_cell_carcinoma",
+          "display_name": "Squamous cell carcinoma",
+          "probability": 0.064026
+        },
+        {
+          "label": "large_cell_carcinoma",
+          "display_name": "Large cell carcinoma",
+          "probability": 0.046744
+        },
+        {
+          "label": "adenocarcinoma",
+          "display_name": "Adenocarcinoma",
+          "probability": 0.002765
+        }
+      ]
+    },
+    "review_recommended": false,
+    "review_reasons": [],
+    "warnings": [],
+    "latency_ms": 105.73,
+    "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+  },
+  "report": {
+    "source": "template",
+    "generator": "template-v1",
+    "summary": "The chest CT slice was classified as Normal with 89% calibrated confidence by a 4-class model. This is an automated research output, not a diagnosis.",
+    "observations": [
+      "Most likely class: Normal (89%); next most likely: Squamous cell carcinoma (6%).",
+      "The gap between the top two classes is 82%.",
+      "The image passed the input check (it resembles the training data)."
+    ],
+    "limitations": [
+      "Research prototype trained on public datasets; it has not been validated on external or prospective data.",
+      "The model sees one 2D image only, with no clinical history, prior imaging or other slices.",
+      "The CT test set was small, so per-class performance estimates are uncertain."
+    ],
+    "next_steps": [
+      "Have a qualified radiologist or pathologist review the original image; this output is not a diagnosis.",
+      "Correlate with clinical history and other investigations before any decision."
+    ]
+  },
+  "report_warnings": [],
+  "report_latency_ms": 0.05
+}

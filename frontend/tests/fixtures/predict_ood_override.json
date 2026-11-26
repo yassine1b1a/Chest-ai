@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.4",
+  "request_id": "d695f3596f8d42349c3f59bae0972fb4",
+  "modality": "ct",
+  "model": {
+    "modality": "ct",
+    "name": "fake-ct",
+    "architecture": "efficientnet_b0",
+    "version": "000000000000",
+    "classes": [
+      "adenocarcinoma",
+      "large_cell_carcinoma",
+      "normal",
+      "squamous_cell_carcinoma"
+    ],
+    "calibrated": true,
+    "temperature": 1.0
+  },
+  "image": {
+    "width": 380,
+    "height": 400,
+    "sha256": "32d6e49998248a4258ba167294fcbf687f1bb01823ffaf1f8686943df13ab6ce"
+  },
+  "input_check": {
+    "status": "out_of_distribution",
+    "score": 900.0,
+    "threshold": 150.0
+  },
+  "prediction": {
+    "label": "adenocarcinoma",
+    "display_name": "Adenocarcinoma",
+    "confidence": 0.9,
+    "margin": 0.86,
+    "probabilities": [
+      {
+        "label": "adenocarcinoma",
+        "display_name": "Adenocarcinoma",
+        "probability": 0.9
+      },
+      {
+        "label": "large_cell_carcinoma",
+        "display_name": "Large cell carcinoma",
+        "probability": 0.04
+      },
+      {
+        "label": "normal",
+        "display_name": "Normal",
+        "probability": 0.03
+      },
+      {
+        "label": "squamous_cell_carcinoma",
+        "display_name": "Squamous cell carcinoma",
+        "probability": 0.03
+      }
+    ]
+  },
+  "review_recommended": true,
+  "review_reasons": [
+    "out_of_distribution"
+  ],
+  "warnings": [],
+  "latency_ms": 2.7,
+  "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+}

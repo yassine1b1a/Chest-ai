@@ -1,0 +1,52 @@
+# ---- secrets (never commit) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*token*.txt
+kaggle.json
+secrets/
+.hf-token
+
+# ---- model weights, guard statistics and datasets (kept out on purpose: they ship via the private Hugging Face Space) ----
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.npz
+models/*
+!models/README.md
+!models/labels_*.json.example
+test/
+deploy/dist/
+hf-space/
+training/out/
+*.zip
+
+# ---- local tooling / personal paths ----
+.claude/
+.vscode/
+.idea/
+
+# ---- python ----
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- node / next ----
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.vercel/
+next-env.d.ts
+
+# ---- os ----
+.DS_Store
+Thumbs.db

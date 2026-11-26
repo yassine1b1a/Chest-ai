@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.4",
+  "request_id": "03531f7bcd5b4708aaefa6500389fa94",
+  "error": {
+    "code": "invalid_image",
+    "message": "The file is not a valid, readable PNG/JPEG image."
+  }
+}

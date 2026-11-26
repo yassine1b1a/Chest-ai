@@ -1,0 +1,149 @@
+{
+  "schema_version": "1.4",
+  "request_id": "03cca71607fc4bd093def5b09aef93a3",
+  "opinions": [
+    {
+      "agent": "radiology",
+      "modality": "ct",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "1.4",
+        "request_id": "03cca71607fc4bd093def5b09aef93a3",
+        "modality": "ct",
+        "model": {
+          "modality": "ct",
+          "name": "onco-ct-effnet-b0",
+          "architecture": "efficientnet_b0",
+          "version": "db4d900f2cec",
+          "classes": [
+            "adenocarcinoma",
+            "large_cell_carcinoma",
+            "normal",
+            "squamous_cell_carcinoma"
+          ],
+          "calibrated": true,
+          "temperature": 0.6237403750419617
+        },
+        "image": {
+          "width": 381,
+          "height": 282,
+          "sha256": "a26da6307c6099f28ac8c27b20af3bc80ba43a007420f16e65a00574c4f3040f"
+        },
+        "input_check": {
+          "status": "in_distribution",
+          "score": 1086.6218,
+          "threshold": 4275.4647
+        },
+        "prediction": {
+          "label": "adenocarcinoma",
+          "display_name": "Adenocarcinoma",
+          "confidence": 0.994143,
+          "margin": 0.990422,
+          "probabilities": [
+            {
+              "label": "adenocarcinoma",
+              "display_name": "Adenocarcinoma",
+              "probability": 0.994143
+            },
+            {
+              "label": "normal",
+              "display_name": "Normal",
+              "probability": 0.003721
+            },
+            {
+              "label": "large_cell_carcinoma",
+              "display_name": "Large cell carcinoma",
+              "probability": 0.001436
+            },
+            {
+              "label": "squamous_cell_carcinoma",
+              "display_name": "Squamous cell carcinoma",
+              "probability": 0.000699
+            }
+          ]
+        },
+        "review_recommended": false,
+        "review_reasons": [],
+        "warnings": [],
+        "latency_ms": 49.28,
+        "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+      },
+      "rejection": null
+    },
+    {
+      "agent": "pathology",
+      "modality": "histology",
+      "status": "rejected",
+      "analysis": null,
+      "rejection": {
+        "code": "out_of_distribution",
+        "message": "This image does not look like a lung tissue (H&E) patch the model was trained on, so no prediction was made."
+      }
+    }
+  ],
+  "quality": {
+    "checks": [
+      {
+        "name": "radiology: input check",
+        "status": "pass",
+        "detail": "The image resembles the ct training data."
+      },
+      {
+        "name": "radiology: calibration",
+        "status": "pass",
+        "detail": "Probabilities are temperature-calibrated."
+      },
+      {
+        "name": "radiology: certainty",
+        "status": "pass",
+        "detail": "Confidence and class separation are above the review thresholds."
+      },
+      {
+        "name": "pathology: input",
+        "status": "fail",
+        "detail": "Pathology agent (histology) could not use its image: This image does not look like a lung tissue (H&E) patch the model was trained on, so no prediction was made."
+      },
+      {
+        "name": "external validation",
+        "status": "warn",
+        "detail": "Both models were validated on one public dataset each only. Their accuracy on images from other sources is unknown and may be much lower."
+      }
+    ],
+    "evidence_level": "internal_only"
+  },
+  "consensus": {
+    "label": "adenocarcinoma",
+    "display_name": "Adenocarcinoma",
+    "agreement": "single_source",
+    "confidence": 0.994143,
+    "review_required": false,
+    "review_reasons": [],
+    "rationale": [
+      "Radiology agent (CT): Adenocarcinoma at 99% (calibrated).",
+      "Pathology agent (histology) was excluded: This image does not look like a lung tissue (H&E) patch the model was trained on, so no prediction was made.",
+      "Only one modality was usable, so there is no cross-check: treat this as a single opinion."
+    ]
+  },
+  "report": {
+    "source": "template",
+    "generator": "template-v1",
+    "summary": "Tumor board consensus: Adenocarcinoma at 99% (the lowest agent confidence); based on one modality only. This is an automated research output, not a diagnosis.",
+    "observations": [
+      "Radiology agent (CT): Adenocarcinoma at 99% (calibrated).",
+      "Pathology agent (histology) was excluded: This image does not look like a lung tissue (H&E) patch the model was trained on, so no prediction was made.",
+      "Only one modality was usable, so there is no cross-check: treat this as a single opinion."
+    ],
+    "limitations": [
+      "Research prototype: each model was validated on one public dataset only, and its accuracy on other sources is unknown.",
+      "Each agent sees one 2D image, with no clinical history, prior imaging or other slices.",
+      "CT and histology models come from different datasets and patients; agreement between them is a consistency check, not independent confirmation."
+    ],
+    "next_steps": [
+      "Have a qualified radiologist and pathologist review the original images; this output is not a diagnosis.",
+      "Correlate with clinical history and other investigations before any decision."
+    ]
+  },
+  "report_warnings": [],
+  "latency_ms": 77.48,
+  "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+}

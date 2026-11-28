@@ -8,10 +8,10 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-SCHEMA_VERSION = "1.4"  # 1.1: input_check (OOD guard); 1.2: no_image_detail; 1.3: /v1/report + Report; 1.4: /v1/case (tumor board) + no_usable_input
+SCHEMA_VERSION = "1.5"  # 1.1: input_check (OOD guard); 1.2: no_image_detail; 1.3: /v1/report + Report; 1.4: /v1/case (tumor board) + no_usable_input; 1.5: CT = malignant-vs-normal detector (label "malignant", `detector` block)
 
 Modality = Literal["ct", "histology"]
-CanonicalLabel = Literal["adenocarcinoma", "large_cell_carcinoma", "normal", "squamous_cell_carcinoma"]
+CanonicalLabel = Literal["adenocarcinoma", "large_cell_carcinoma", "malignant", "normal", "squamous_cell_carcinoma"]  # "malignant" = the CT detector's positive class
 ErrorCode = Literal[
     "invalid_request", "empty_file", "file_too_large", "unsupported_media_type", "invalid_image",
     "image_too_small", "image_too_large", "no_image_detail", "no_usable_input", "out_of_distribution", "model_unavailable", "http_error", "internal_error",
@@ -94,14 +94,23 @@ class InputCheck(Strict):
         return self
 
 
+class DetectorInfo(Strict):
+    """Raw output of a linear-score detector (the CT model). `score` is a logit-like value, NOT a calibrated probability: the
+    probabilities in `prediction` are sigmoid(score - threshold) and the model is flagged `calibrated: false`."""
+    kind: Literal["linear_score"] = "linear_score"
+    score: float
+    threshold: float
+
+
 class PredictionResponse(Strict):
-    schema_version: Literal["1.4"] = "1.4"
+    schema_version: Literal["1.5"] = "1.5"
     request_id: str
     modality: Modality
     model: ModelInfo
     image: ImageInfo
     input_check: InputCheck
     prediction: Prediction
+    detector: DetectorInfo | None = None
     review_recommended: bool
     review_reasons: list[ReviewReason]
     warnings: list[WarningCode]
@@ -115,19 +124,19 @@ class ErrorDetail(Strict):
 
 
 class ErrorResponse(Strict):
-    schema_version: Literal["1.4"] = "1.4"
+    schema_version: Literal["1.5"] = "1.5"
     request_id: str | None = None
     error: ErrorDetail
 
 
 class HealthResponse(Strict):
-    schema_version: Literal["1.4"] = "1.4"
+    schema_version: Literal["1.5"] = "1.5"
     status: Literal["ok", "degraded"]
     models_loaded: list[Modality]
 
 
 class ModelsResponse(Strict):
-    schema_version: Literal["1.4"] = "1.4"
+    schema_version: Literal["1.5"] = "1.5"
     models: list[ModelInfo]
 
 # ---- report (schema 1.3)
@@ -148,7 +157,7 @@ class Report(Strict):
 
 
 class ReportResponse(Strict):
-    schema_version: Literal["1.4"] = "1.4"
+    schema_version: Literal["1.5"] = "1.5"
     request_id: str
     analysis: PredictionResponse
     report: Report
@@ -157,7 +166,7 @@ class ReportResponse(Strict):
 
 # ---- tumor board (schema 1.4)
 AgentName = Literal["radiology", "pathology"]
-ConsensusLabel = Literal["adenocarcinoma", "large_cell_carcinoma", "normal", "squamous_cell_carcinoma", "indeterminate"]
+ConsensusLabel = Literal["adenocarcinoma", "large_cell_carcinoma", "malignant", "normal", "squamous_cell_carcinoma", "indeterminate"]
 Agreement = Literal["single_source", "concordant", "discordant"]
 BoardReason = Literal["discordant_modalities", "low_confidence", "ambiguous_top_two", "input_check_failed"]
 
@@ -211,7 +220,7 @@ class Consensus(Strict):
 
 
 class CaseResponse(Strict):
-    schema_version: Literal["1.4"] = "1.4"
+    schema_version: Literal["1.5"] = "1.5"
     request_id: str
     opinions: list[AgentOpinion] = Field(min_length=1, max_length=2)
     quality: QualityReview

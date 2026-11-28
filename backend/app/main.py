@@ -143,7 +143,7 @@ def create_app(registry: Registry | None = None, settings: Settings | None = Non
         resp = PredictionResponse(
             request_id=request.state.request_id, modality=modality, model=info,
             image=ImageInfo(width=image.width, height=image.height, sha256=hashlib.sha256(data).hexdigest()),
-            input_check=inf.input_check, prediction=prediction, review_recommended=bool(reasons), review_reasons=reasons,
+            input_check=inf.input_check, prediction=prediction, detector=inf.detector, review_recommended=bool(reasons), review_reasons=reasons,
             warnings=warnings,
             latency_ms=round((time.perf_counter() - t0) * 1000, 2), disclaimer=DISCLAIMER,
         )

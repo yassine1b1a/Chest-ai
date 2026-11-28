@@ -1,28 +1,26 @@
 {
-  "schema_version": "1.4",
-  "request_id": "e1536f012dbc46678e4fb02196d7fbd8",
+  "schema_version": "1.5",
+  "request_id": "d41d328d67974ad4bc9c5acc0e4bd43b",
   "opinions": [
     {
       "agent": "radiology",
       "modality": "ct",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.4",
-        "request_id": "e1536f012dbc46678e4fb02196d7fbd8",
+        "schema_version": "1.5",
+        "request_id": "d41d328d67974ad4bc9c5acc0e4bd43b",
         "modality": "ct",
         "model": {
           "modality": "ct",
-          "name": "onco-ct-effnet-b0",
-          "architecture": "efficientnet_b0",
-          "version": "db4d900f2cec",
+          "name": "onco-ct-dinov2-linear",
+          "architecture": "dinov2-base + linear head",
+          "version": "4e7c07258bc5",
           "classes": [
-            "adenocarcinoma",
-            "large_cell_carcinoma",
             "normal",
-            "squamous_cell_carcinoma"
+            "malignant"
           ],
-          "calibrated": true,
-          "temperature": 0.6237403750419617
+          "calibrated": false,
+          "temperature": 1.0
         },
         "image": {
           "width": 381,
@@ -31,41 +29,38 @@
         },
         "input_check": {
           "status": "in_distribution",
-          "score": 1086.6218,
-          "threshold": 4275.4647
+          "score": 0.0442,
+          "threshold": 0.2922
         },
         "prediction": {
-          "label": "adenocarcinoma",
-          "display_name": "Adenocarcinoma",
-          "confidence": 0.994143,
-          "margin": 0.990422,
+          "label": "malignant",
+          "display_name": "Suspicious for malignancy",
+          "confidence": 0.999446,
+          "margin": 0.998892,
           "probabilities": [
             {
-              "label": "adenocarcinoma",
-              "display_name": "Adenocarcinoma",
-              "probability": 0.994143
+              "label": "malignant",
+              "display_name": "Suspicious for malignancy",
+              "probability": 0.999446
             },
             {
               "label": "normal",
-              "display_name": "Normal",
-              "probability": 0.003721
-            },
-            {
-              "label": "large_cell_carcinoma",
-              "display_name": "Large cell carcinoma",
-              "probability": 0.001436
-            },
-            {
-              "label": "squamous_cell_carcinoma",
-              "display_name": "Squamous cell carcinoma",
-              "probability": 0.000699
+              "display_name": "No malignancy flagged",
+              "probability": 0.000554
             }
           ]
         },
+        "detector": {
+          "kind": "linear_score",
+          "score": 7.496944,
+          "threshold": 0.0
+        },
         "review_recommended": false,
         "review_reasons": [],
-        "warnings": [],
-        "latency_ms": 33.78,
+        "warnings": [
+          "uncalibrated_model"
+        ],
+        "latency_ms": 248.34,
         "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
       },
       "rejection": null
@@ -75,8 +70,8 @@
       "modality": "histology",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.4",
-        "request_id": "e1536f012dbc46678e4fb02196d7fbd8",
+        "schema_version": "1.5",
+        "request_id": "d41d328d67974ad4bc9c5acc0e4bd43b",
         "modality": "histology",
         "model": {
           "modality": "histology",
@@ -94,43 +89,43 @@
         "image": {
           "width": 256,
           "height": 256,
-          "sha256": "f2eace52e4687bd70262b6740bfc2db3b64409d201396bc632166bb3b6a39fc0"
+          "sha256": "ad5d2f66f9ca89c110898e25ed32fc6d23ca0a657a023270898d0b787739cd9b"
         },
         "input_check": {
           "status": "out_of_distribution",
-          "score": 1069150.4447,
+          "score": 182664.2109,
           "threshold": 6776.2508
         },
         "prediction": {
-          "label": "squamous_cell_carcinoma",
-          "display_name": "Squamous cell carcinoma",
-          "confidence": 0.727848,
-          "margin": 0.512284,
+          "label": "normal",
+          "display_name": "Normal",
+          "confidence": 0.943249,
+          "margin": 0.889847,
           "probabilities": [
-            {
-              "label": "squamous_cell_carcinoma",
-              "display_name": "Squamous cell carcinoma",
-              "probability": 0.727848
-            },
             {
               "label": "normal",
               "display_name": "Normal",
-              "probability": 0.215564
+              "probability": 0.943249
             },
             {
               "label": "adenocarcinoma",
               "display_name": "Adenocarcinoma",
-              "probability": 0.056588
+              "probability": 0.053402
+            },
+            {
+              "label": "squamous_cell_carcinoma",
+              "display_name": "Squamous cell carcinoma",
+              "probability": 0.003349
             }
           ]
         },
+        "detector": null,
         "review_recommended": true,
         "review_reasons": [
-          "low_confidence",
           "out_of_distribution"
         ],
         "warnings": [],
-        "latency_ms": 27.11,
+        "latency_ms": 24.69,
         "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
       },
       "rejection": null
@@ -145,13 +140,13 @@
       },
       {
         "name": "radiology: calibration",
-        "status": "pass",
-        "detail": "Probabilities are temperature-calibrated."
+        "status": "warn",
+        "detail": "The score is not a calibrated probability: treat the percentage as a rough strength of evidence, not a chance of being right."
       },
       {
         "name": "radiology: certainty",
-        "status": "pass",
-        "detail": "Confidence and class separation are above the review thresholds."
+        "status": "warn",
+        "detail": "A strong score does not show the detector is right on another hospital's scans: it was checked on one outside hospital only."
       },
       {
         "name": "pathology: input check",
@@ -165,13 +160,18 @@
       },
       {
         "name": "pathology: certainty",
-        "status": "warn",
-        "detail": "Low confidence or two close classes."
+        "status": "pass",
+        "detail": "Confidence and class separation are above the review thresholds."
       },
       {
-        "name": "external validation",
+        "name": "external validation: ct",
         "status": "warn",
-        "detail": "Both models were validated on one public dataset each only. Their accuracy on images from other sources is unknown and may be much lower."
+        "detail": "CT detector: 91% sensitivity, 76% specificity, AUC 0.93 on 300 IQ-OTH/NCCD slices from another hospital (2026-11), trained on Kaggle only. One outside source (about 110 cases): roughly 1 in 4 normal slices is flagged. Research use only."
+      },
+      {
+        "name": "external validation: histology",
+        "status": "warn",
+        "detail": "Histology model: no outside validation. It was tested only on LC25000, a dataset known to be easy and heavily augmented, so its accuracy on other slides is unknown."
       }
     ],
     "evidence_level": "internal_only"
@@ -184,12 +184,12 @@
     "review_required": true,
     "review_reasons": [
       "discordant_modalities",
-      "low_confidence",
       "input_check_failed"
     ],
     "rationale": [
-      "Radiology agent (CT): Adenocarcinoma at 99% (calibrated).",
-      "Pathology agent (histology): Squamous cell carcinoma at 73% (calibrated).",
+      "Radiology agent (CT): Suspicious for malignancy (detector score +7.5 vs threshold +0.0; not a probability).",
+      "Pathology agent (histology): Normal at 94% (calibrated).",
+      "CT is suspicious but histology shows normal tissue.",
       "CT and histology disagree: no consensus label is given."
     ]
   },
@@ -198,14 +198,16 @@
     "generator": "template-v1",
     "summary": "The tumor board could not agree: the CT and histology agents reached different conclusions, so no consensus label is given. This is an automated research output, not a diagnosis.",
     "observations": [
-      "Radiology agent (CT): Adenocarcinoma at 99% (calibrated).",
-      "Pathology agent (histology): Squamous cell carcinoma at 73% (calibrated).",
+      "Radiology agent (CT): Suspicious for malignancy (detector score +7.5 vs threshold +0.0; not a probability).",
+      "Pathology agent (histology): Normal at 94% (calibrated).",
+      "CT is suspicious but histology shows normal tissue.",
       "CT and histology disagree: no consensus label is given."
     ],
     "limitations": [
-      "Research prototype: each model was validated on one public dataset only, and its accuracy on other sources is unknown.",
       "Each agent sees one 2D image, with no clinical history, prior imaging or other slices.",
-      "CT and histology models come from different datasets and patients; agreement between them is a consistency check, not independent confirmation."
+      "Outside-hospital test (IQ-OTH/NCCD, 300 slices, 2026-11): the CT detector flagged 91% of malignant slices and cleared 76% of normal ones (AUC 0.93); one hospital only.",
+      "Histology model: no outside validation. It was tested only on LC25000, a dataset known to be easy and heavily augmented, so its accuracy on other slides is unknown.",
+      "CT and histology models come from different datasets and patients; agreement is a consistency check, not independent confirmation."
     ],
     "next_steps": [
       "Resolve the disagreement between CT and histology in a multidisciplinary review.",
@@ -215,6 +217,6 @@
     ]
   },
   "report_warnings": [],
-  "latency_ms": 61.06,
+  "latency_ms": 273.19,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

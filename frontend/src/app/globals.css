@@ -41,6 +41,7 @@
   --color-bg: var(--bg);
   --color-surface: var(--surface);
   --color-surface2: var(--surface-2);
+  --color-surface-2: var(--surface-2); /* existing components use bg-surface-2; without this token those utilities resolve to nothing */
   --color-line: var(--line);
   --color-fg: var(--fg);
   --color-muted: var(--muted);

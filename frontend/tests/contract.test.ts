@@ -17,6 +17,7 @@ const clone = <T,>(v: T): T => structuredClone(v);
 
 describe("backend contract", () => {
   it("accepts real prediction responses for both modalities", () => {
+    expect(PredictionResponseSchema.parse(ct).prediction.label).toBe("malignant");
     expect(PredictionResponseSchema.safeParse(ct).success).toBe(true);
     expect(PredictionResponseSchema.safeParse(hist).success).toBe(true);
   });
@@ -53,7 +54,7 @@ describe("backend contract", () => {
   });
   it("accepts the guard outcomes the backend can produce", () => {
     expect(PredictionResponseSchema.parse(inDist).input_check.status).toBe("in_distribution");
-    expect(PredictionResponseSchema.parse(ct).input_check.status).toBe("unchecked");
+    expect(PredictionResponseSchema.parse(ct).input_check.status).toBe("in_distribution");
     const o = PredictionResponseSchema.parse(oodOverride);
     expect(o.input_check.status).toBe("out_of_distribution");
     expect(o.review_recommended && o.review_reasons.includes("out_of_distribution")).toBe(true);
@@ -92,10 +93,11 @@ describe("report contract", () => {
 });
 
 describe("tumor board contract", () => {
-  it("accepts real case responses (single source with a rejected agent; discordant after an override)", () => {
+  it("accepts real case responses (single CT source; discordant after an override)", () => {
     const single = CaseResponseSchema.parse(caseSingle);
     expect(single.consensus.agreement).toBe("single_source");
-    expect(single.opinions.map((o) => o.status)).toEqual(["ok", "rejected"]);
+    expect(single.opinions.map((o) => o.status)).toEqual(["ok"]);
+    expect(single.consensus.label).toBe("malignant");
     const mixed = CaseResponseSchema.parse(caseOverride);
     expect(mixed.consensus.label).toBe("indeterminate");
     expect(mixed.consensus.confidence).toBeNull();
@@ -117,5 +119,33 @@ describe("tumor board contract", () => {
     const c = structuredClone(caseSingle);
     (c.quality as { evidence_level: string }).evidence_level = "validated";
     expect(CaseResponseSchema.safeParse(c).success).toBe(false);
+  });
+});
+
+describe("CT detector block (schema 1.5)", () => {
+  it("is present for CT and null for histology", () => {
+    const c = PredictionResponseSchema.parse(ct);
+    expect(c.schema_version).toBe("1.5");
+    expect(c.detector).toMatchObject({ kind: "linear_score", threshold: 0 });
+    expect(c.model.calibrated).toBe(false);
+    expect(PredictionResponseSchema.parse(hist).detector).toBeNull();
+  });
+  it("is required (nullable, not optional) and strict", () => {
+    const noKey = clone(ct) as Record<string, unknown>;
+    delete noKey.detector;
+    expect(PredictionResponseSchema.safeParse(noKey).success).toBe(false);
+    expect(PredictionResponseSchema.safeParse({ ...clone(ct), detector: { kind: "linear_score", score: 1, threshold: 0, extra: 1 } }).success).toBe(false);
+    expect(PredictionResponseSchema.safeParse({ ...clone(ct), detector: { kind: "other", score: 1, threshold: 0 } }).success).toBe(false);
+    expect(PredictionResponseSchema.safeParse({ ...clone(ct), detector: { kind: "linear_score", score: "1", threshold: 0 } }).success).toBe(false);
+  });
+  it("accepts the malignant/normal consensus labels and still rejects unknown ones", () => {
+    const withLabel = (label: string) => {
+      const c = structuredClone(caseSingle);
+      (c.consensus as { label: string }).label = label;
+      return CaseResponseSchema.safeParse(c).success;
+    };
+    expect(withLabel("malignant")).toBe(true);
+    expect(withLabel("normal")).toBe(true);
+    expect(withLabel("benign")).toBe(false);
   });
 });

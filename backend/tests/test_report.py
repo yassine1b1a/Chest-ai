@@ -1,4 +1,4 @@
-"""Report generation: template, MedGemma client (fake transport), validation, retry, fallback, API route."""
+﻿"""Report generation: template, MedGemma client (fake transport), validation, retry, fallback, API route."""
 import io
 import json
 
@@ -35,7 +35,7 @@ def _analysis(client, modality="ct", extra=""):
 
 @pytest.fixture()
 def normal_resp(settings):
-    reg = FakeRegistry(ct_probs=(0.02, 0.03, 0.93, 0.02))
+    reg = FakeRegistry(ct_probs=(0.93, 0.07))   # CT detector: not flagged
     with TestClient(create_app(reg, settings)) as c:
         return _analysis(c)
 
@@ -46,8 +46,28 @@ IMG = Image.new("RGB", (64, 64), (10, 20, 30))
 # ---------------------------------------------------------------- template
 def test_template_report_is_valid_and_states_the_classifier_result(normal_resp):
     rep = TemplateReporter().generate(normal_resp, IMG)
-    assert rep.source == "template" and "Normal" in rep.summary and "not a diagnosis" in rep.summary
+    assert rep.source == "template" and "not flagged for malignancy" in rep.summary and "not a diagnosis" in rep.summary
+    assert "not a calibrated probability" in rep.summary and "%" not in rep.summary   # the CT score is never shown as a percentage
+    assert not any("%" in o for o in rep.observations if "not reassurance" not in o)   # only the evidence caution quotes a (measured) percentage
+    assert any("not reassurance" in o for o in rep.observations) and "93%" not in " ".join(rep.observations)
     assert any("radiologist" in s for s in rep.next_steps)
+
+
+def test_template_report_for_a_flagged_ct_gives_score_and_no_tumor_type(settings):
+    with TestClient(create_app(FakeRegistry(ct_probs=(0.05, 0.95)), settings)) as c:
+        resp = _analysis(c)
+    rep = TemplateReporter().generate(resp, IMG)
+    assert "flagged as suspicious for malignancy" in rep.summary and f"{resp.detector.score:+.1f}" in rep.summary
+    text = " ".join([rep.summary, *rep.observations, *rep.limitations])
+    assert "only histology can" in text and "%" not in " ".join([rep.summary, *rep.observations])   # (limitations quote the measured sensitivity)
+    assert not any("not reassurance" in o for o in rep.observations)   # the caution only applies to a normal CT
+
+
+def test_template_report_for_histology_still_shows_calibrated_style_percentages(settings):
+    with TestClient(create_app(FakeRegistry(), settings)) as c:
+        resp = _analysis(c, modality="histology")
+    rep = TemplateReporter().generate(resp, IMG)
+    assert resp.detector is None and "Normal" in rep.summary and "%" in rep.summary
 
 
 def test_template_report_for_ood_override_warns_loudly(settings):
@@ -111,7 +131,8 @@ def test_medgemma_success_sends_image_and_never_trusts_the_model_for_next_steps(
     url, headers, payload, timeout = calls[0]
     assert headers["Authorization"] == "Bearer tok" and timeout == 5.0
     parts = payload["messages"][1]["content"]
-    assert parts[0]["image_url"]["url"].startswith("data:image/png;base64,") and "Normal" in parts[1]["text"]
+    assert parts[0]["image_url"]["url"].startswith("data:image/png;base64,") and "No malignancy flagged" in parts[1]["text"]
+    assert "NOT a calibrated probability" in parts[1]["text"] and f"{normal_resp.detector.score:+.1f}" in parts[1]["text"]
 
 
 def test_medgemma_repairs_once_then_succeeds(normal_resp):
@@ -168,7 +189,8 @@ def test_report_route_default_is_template_and_matches_contract(settings):
         r = c.post("/v1/report/ct", files={"file": ("a.png", png_bytes(), "image/png")})
         body = ReportResponse.model_validate(r.json())
     assert r.status_code == 200 and body.report.source == "template" and body.report_warnings == []
-    assert body.analysis.prediction.label == "adenocarcinoma" and body.request_id == body.analysis.request_id
+    assert body.analysis.prediction.label == "malignant" and body.analysis.detector is not None and body.request_id == body.analysis.request_id
+    assert "flagged as suspicious for malignancy" in body.report.summary
 
 
 def test_report_route_falls_back_to_template_when_the_generator_fails(settings, normal_resp):
@@ -179,10 +201,23 @@ def test_report_route_falls_back_to_template_when_the_generator_fails(settings, 
 
 
 def test_report_route_uses_medgemma_when_valid(settings):
-    ok = _reporter([_answer(json.dumps({**GOOD, "summary": "The classifier output is Adenocarcinoma; the image appears to show an irregular density."}))])
+    ok = _reporter([_answer(json.dumps({**GOOD, "summary": "The detector output is Suspicious for malignancy; the image appears to show an irregular density."}))])
     with TestClient(create_app(FakeRegistry(), settings, reporter=ok)) as c:
         body = ReportResponse.model_validate(c.post("/v1/report/ct", files={"file": ("a.png", png_bytes(), "image/png")}).json())
     assert body.report.source == "medgemma" and body.report_warnings == []
+
+
+def test_report_route_rejects_a_tumor_type_the_ct_detector_cannot_produce(settings):
+    wrong = _reporter([_answer(json.dumps({**GOOD, "summary": "The image is most consistent with adenocarcinoma of the lung on this slice."}))] * 2)
+    with TestClient(create_app(FakeRegistry(), settings, reporter=wrong)) as c:
+        body = ReportResponse.model_validate(c.post("/v1/report/ct", files={"file": ("a.png", png_bytes(), "image/png")}).json())
+    assert body.report.source == "template" and body.report_warnings == ["report_fallback"]
+
+
+def test_check_consistency_ignores_normal_and_malignant_wording():
+    d = parse_draft(json.dumps({**GOOD, "summary": "The detector flags this slice as suspicious for malignancy; elsewhere the lungs look normal."}))
+    check_consistency(d, {"Suspicious for malignancy"})
+    check_consistency(d, set())   # neither word is a tumour-type name, so it is never policed
 
 
 def test_report_route_applies_the_same_guards_as_predict(settings):

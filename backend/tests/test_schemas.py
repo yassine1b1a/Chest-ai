@@ -1,4 +1,4 @@
-import numpy as np
+﻿import numpy as np
 import pytest
 from pydantic import ValidationError
 
@@ -45,15 +45,17 @@ def test_softmax_temperature_sharpens_when_below_one():
 def test_make_prediction_flags_low_confidence_and_ambiguity():
     info = FakeRegistry().info("ct")
     s = Settings()
-    confident, reasons = make_prediction(info, np.log(np.array([0.9, 0.04, 0.03, 0.03])), s)
-    assert reasons == [] and confident.label == "adenocarcinoma"
-    _, reasons = make_prediction(info, np.log(np.array([0.4, 0.35, 0.15, 0.10])), s)
+    confident, reasons = make_prediction(info, np.log(np.array([0.1, 0.9])), s)
+    assert reasons == [] and confident.label == "malignant"
+    _, reasons = make_prediction(info, np.log(np.array([0.45, 0.55])), s)
     assert set(reasons) == {"low_confidence", "ambiguous_top_two"}
 
 
 def test_make_prediction_rejects_wrong_logit_count():
     with pytest.raises(ValueError):
         make_prediction(FakeRegistry().info("ct"), np.zeros(3), Settings())
+    with pytest.raises(ValueError):
+        make_prediction(FakeRegistry().info("histology"), np.zeros(2), Settings())
 
 
 def test_preprocess_matches_training_formula():
@@ -108,5 +110,6 @@ def test_load_ood_validates_the_file(tmp_path):
 
 def test_canonical_labels_cover_both_models():
     from app.config import CANONICAL_LABELS
-    assert {CANONICAL_LABELS[c] for c in ["adenocarcinoma", "large.cell.carcinoma", "normal", "squamous.cell.carcinoma"]} == set(CT_CLASSES)
+    assert set(CT_CLASSES) == {"normal", "malignant"}   # the CT detector is binary; "malignant" is not a training-folder name
+    assert CANONICAL_LABELS["normal"] == "normal" and "malignant" not in CANONICAL_LABELS
     assert [CANONICAL_LABELS[c] for c in ["lung_aca", "lung_n", "lung_scc"]] == ["adenocarcinoma", "normal", "squamous_cell_carcinoma"]

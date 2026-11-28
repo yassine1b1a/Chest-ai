@@ -1,7 +1,7 @@
 import type { Consensus, Modality, PredictionResponse } from "./contract";
 
 export const MODALITY_INFO: Record<Modality, { name: string; blurb: string; hint: string }> = {
-  ct: { name: "Chest CT", blurb: "4 classes", hint: "A single axial chest CT slice (PNG or JPEG)." },
+  ct: { name: "Chest CT", blurb: "Malignant vs normal", hint: "A single axial chest CT slice (PNG or JPEG). Checked for malignancy: no tumor type is given." },
   histology: { name: "Histology", blurb: "3 classes", hint: "An H&E-stained lung tissue patch (PNG or JPEG)." },
 };
 
@@ -29,5 +29,14 @@ export const AGREEMENT_TEXT: Record<Consensus["agreement"], string> = {
   single_source: "One modality only (no cross-check)",
 };
 
+/** CT output is a raw detector score, not a probability: never present it as a percentage. */
+export const detectorLine = (d: { score: number; threshold: number }) =>
+  `Detector score ${signed(d.score)} (flag threshold ${Number(d.threshold.toFixed(2))})`;
+export const DETECTOR_NOT_PROBABILITY = "This score is not a probability and not a confidence percentage; higher means more suspicious.";
+export const signed = (v: number, digits = 1) => `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(digits)}`;
+
 export const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
 export const shortHash = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
+
+
+

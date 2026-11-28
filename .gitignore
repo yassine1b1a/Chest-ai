@@ -20,6 +20,9 @@ models/*
 !models/README.md
 !models/labels_*.json.example
 test/
+dino_ct_export/
+canary/
+**/canary/
 deploy/dist/
 hf-space/
 training/out/

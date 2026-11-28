@@ -1,64 +1,59 @@
 {
-  "schema_version": "1.4",
-  "request_id": "d695f3596f8d42349c3f59bae0972fb4",
-  "modality": "ct",
+  "schema_version": "1.5",
+  "request_id": "01da7746b9b04e3db1bb7d6b83c56eb8",
+  "modality": "histology",
   "model": {
-    "modality": "ct",
-    "name": "fake-ct",
+    "modality": "histology",
+    "name": "onco-hist-effnet-b0",
     "architecture": "efficientnet_b0",
-    "version": "000000000000",
+    "version": "05e599e75b92",
     "classes": [
       "adenocarcinoma",
-      "large_cell_carcinoma",
       "normal",
       "squamous_cell_carcinoma"
     ],
     "calibrated": true,
-    "temperature": 1.0
+    "temperature": 0.7041823267936707
   },
   "image": {
-    "width": 380,
-    "height": 400,
-    "sha256": "32d6e49998248a4258ba167294fcbf687f1bb01823ffaf1f8686943df13ab6ce"
+    "width": 256,
+    "height": 256,
+    "sha256": "ad5d2f66f9ca89c110898e25ed32fc6d23ca0a657a023270898d0b787739cd9b"
   },
   "input_check": {
     "status": "out_of_distribution",
-    "score": 900.0,
-    "threshold": 150.0
+    "score": 182664.2109,
+    "threshold": 6776.2508
   },
   "prediction": {
-    "label": "adenocarcinoma",
-    "display_name": "Adenocarcinoma",
-    "confidence": 0.9,
-    "margin": 0.86,
+    "label": "normal",
+    "display_name": "Normal",
+    "confidence": 0.943249,
+    "margin": 0.889847,
     "probabilities": [
-      {
-        "label": "adenocarcinoma",
-        "display_name": "Adenocarcinoma",
-        "probability": 0.9
-      },
-      {
-        "label": "large_cell_carcinoma",
-        "display_name": "Large cell carcinoma",
-        "probability": 0.04
-      },
       {
         "label": "normal",
         "display_name": "Normal",
-        "probability": 0.03
+        "probability": 0.943249
+      },
+      {
+        "label": "adenocarcinoma",
+        "display_name": "Adenocarcinoma",
+        "probability": 0.053402
       },
       {
         "label": "squamous_cell_carcinoma",
         "display_name": "Squamous cell carcinoma",
-        "probability": 0.03
+        "probability": 0.003349
       }
     ]
   },
+  "detector": null,
   "review_recommended": true,
   "review_reasons": [
     "out_of_distribution"
   ],
   "warnings": [],
-  "latency_ms": 2.7,
+  "latency_ms": 27.47,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

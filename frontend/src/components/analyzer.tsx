@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ERROR_TITLES, analyze, type ApiFailure } from "@/lib/api-client";
 import { MODALITIES, type Modality, type PredictionResponse } from "@/lib/contract";
-import { MODALITY_INFO, pct } from "@/lib/text";
+import { MODALITY_INFO, pct, signed } from "@/lib/text";
 import { validateImageFile } from "@/lib/validate";
 import { Dropzone } from "./dropzone";
+import { EvidenceBanner } from "./evidence-banner";
 import { ReportPanel } from "./report-panel";
 import { ResultCard } from "./result-card";
 
@@ -156,7 +157,7 @@ export function Analyzer() {
                     <span className="font-medium">{h.data.prediction.display_name}</span>
                     <span className="text-muted"> · {MODALITY_INFO[h.data.modality].name} · {h.file.name}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-muted">{pct(h.data.prediction.confidence)} · {h.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="shrink-0 tabular-nums text-muted">{h.data.detector ? `score ${signed(h.data.detector.score)}` : pct(h.data.prediction.confidence)} · {h.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 </button>
               </li>
             ))}
@@ -173,11 +174,10 @@ function EmptyState() {
       <div className="max-w-sm">
         <p className="text-base font-medium">No result yet</p>
         <p className="mt-2 text-sm leading-relaxed text-muted">
-          You&apos;ll see the most likely class, calibrated probabilities for every class, and a flag when the result should go to a human reviewer.
+          You&apos;ll see the result (for CT, the raw detector score against its flag threshold; for histology, calibrated class probabilities) and a flag when the result should go to a human reviewer.
         </p>
-        <p className="mt-4 text-xs leading-relaxed text-muted">
-          The models were trained on public datasets and have not been validated on data from other sources. Treat every output as a research aid.
-        </p>
+        <div className="mt-4 text-left"><EvidenceBanner modalities={[]} /></div>
+        <p className="mt-4 text-xs leading-relaxed text-muted">Treat every output as a research aid.</p>
       </div>
     </div>
   );
@@ -226,3 +226,5 @@ function ErrorState({ error, modality, onRetry, onOverride }: { error: ApiFailur
     </div>
   );
 }
+
+

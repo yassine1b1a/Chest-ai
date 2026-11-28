@@ -4,7 +4,7 @@
 Browser ──(site password)──► Vercel: Next.js ──(X-API-Key + HF token, server-side)──► Hugging Face PRIVATE Space: FastAPI + models
 ```
 Nothing is public: the site asks for a password, the backend Space is private and also demands an API key. Neither secret reaches the browser.
-**Do not make this public yet.** The CT model mislabels some images from other sources (it called visibly abnormal external scans "Normal").
+**Do not make this public yet.** The CT detector is a research prototype: on an outside hospital's data (IQ-OTH/NCCD, 300 slices, ~110 cases; trained on Kaggle only) it reached sensitivity 0.91, specificity 0.76, AUC 0.93. That is ONE outside hospital, and it is not validated for clinical use.
 
 ## 0. Generate three secrets (keep them in a password manager)
 ```powershell
@@ -14,11 +14,21 @@ New-Secret   # -> SITE_PASSWORD
 ```
 
 ## 1. Backend: private Hugging Face Space
-1. Build the folder (checks that all 7 model/guard files exist, copies code + weights):
+1. Build the folder. It checks that every required file exists (and stops with the list of missing ones), then copies code + weights:
    ```powershell
    .\deploy\build-space.ps1
    ```
-   Output: `deploy\dist\space` (about 44 MB).
+   Output: `deploy\dist\space` (about 356 MB, of which `model.safetensors` is 330 MB). Files shipped in `models\`:
+
+   | File | Role |
+   |---|---|
+   | `dino_head_ct.npz` + `dino_head_ct.json` | CT linear head, threshold and kNN guard (export of `training/dino_final.ipynb`) |
+   | `dinov2-base\` (`config.json`, `preprocessor_config.json`, `model.safetensors`, `README.md`, `PINNED_REVISION.txt`) | frozen encoder snapshot at the pinned revision (the `.cache` folder is not copied) |
+   | `input_limits.json` | texture-check limits (blank/smooth image rejection) |
+   | `model_hist.pt`, `labels_hist.json`, `ood_hist.npz` | histology classifier, metadata, guard |
+
+   Not shipped any more: `model_ct.pt`, `labels_ct.json`, `ood_ct.npz` (the old 4-class CT model). `models\README.md` says where each file comes from.
+   `.safetensors` is an LFS rule in `deploy/space/.gitattributes` (the 330 MB file must go through git-lfs).
 2. huggingface.co → **New Space** → SDK **Docker** → Visibility **Private** → name it e.g. `chest-ai-backend`.
 3. Space **Settings → Variables and secrets → New secret**: `CHEST_API_KEY` = the first secret.
    (Optional later: `CHEST_REPORT_BACKEND=medgemma`, `CHEST_MEDGEMMA_URL`, `CHEST_MEDGEMMA_TOKEN`. Leave unset for the template reports.)
@@ -29,12 +39,21 @@ New-Secret   # -> SITE_PASSWORD
    Copy-Item .\deploy\dist\space\* .\hf-space -Recurse -Force; Copy-Item .\deploy\dist\space\.gitattributes .\hf-space -Force
    cd hf-space; git add -A; git commit -m "Deploy backend"; git push
    ```
-5. Wait for the build (first build installs PyTorch, several minutes). The Space is up when `…/health` answers
-   `{"status":"ok","models_loaded":["ct","histology"]}`. A private Space needs the header `Authorization: Bearer <HF token>` even for `/health`.
+5. Wait for the build (first build installs transformers and PyTorch and copies ~350 MB of weights, several minutes). The Space is up when `…/health` answers
+   `{"status":"ok","models_loaded":["ct","histology"]}` (the schema version is now 1.5). A private Space needs the header `Authorization: Bearer <HF token>` even for `/health`.
 6. Create a **read** access token (Settings → Access Tokens) -> this is `HF_TOKEN` for step 2. Direct URL of the Space: Space menu (⋮) →
    *Embed this Space* → *Direct URL*, e.g. `https://<user>-chest-ai-backend.hf.space`.
 
-Free CPU Spaces sleep after inactivity: the first request after a pause takes a minute while the container and models load.
+Free CPU Spaces sleep after inactivity: the first request after a pause takes a minute while the container wakes up.
+
+### What the first request does, memory and latency
+- At start the app loads both models (measured here: server answering `/health` about 7 s after launch, then a first CT request in ~0.25 s). The encoder is read from the local snapshot: the image sets `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1` and `CHEST_DINO_PATH=/home/user/app/models/dinov2-base`, so nothing is fetched from the Hub at runtime. If the snapshot is missing the loader would fall back to the Hub id, which fails offline: that is intended (fail loudly, never fetch silently).
+- Memory: the server process measured ~750 MB resident on Windows (both models loaded, one CT request done). CPU basic (2 vCPU, 16 GB) is enough.
+- Latency: ~0.11 s per CT image on 2 CPU threads for the model itself; ~0.25 s per request end to end including upload, checks and JSON.
+
+### DINOv2 licence (re-check before any commercial use)
+The encoder is `facebook/dinov2-base` pinned at commit `f9e44c814b77203eaa57a6bdbbd535f21ede1415` (also in `models/dinov2-base/PINNED_REVISION.txt`). At that commit the model card/licence is Apache-2.0.
+The same Hugging Face repo has had a period under a CC BY-NC (non-commercial) licence in its history. Pinning protects you from changes, but **before any commercial use re-read the licence text at that exact commit** (model card and LICENSE) and keep a copy; the snapshot's `README.md` is that card. This is not legal advice.
 
 ## 2. Frontend: Vercel
 Import the `frontend` folder as a project (Root Directory = `frontend`; framework Next.js). Environment variables (Production):
@@ -64,7 +83,9 @@ Deploy. In production the site refuses to serve (HTTP 503) until `SITE_PASSWORD`
 
 ## Not verified here (do these on first deploy)
 - The Docker image was **not built** on this machine (no Docker). I ran the exact assembled folder with the same environment variables
-  instead (health, key checks and hidden docs all behaved) and the production Next.js build. A first Space build may need a small fix.
+  instead (health, key checks and a CT prediction all behaved) and the production Next.js build. A first Space build may need a small fix.
+- The Dockerfile's `pip install -r requirements.txt` (which now includes `transformers`) followed by the CPU torch wheels, and git-lfs handling of the 330 MB `model.safetensors` on push, were not exercised. `HF_HUB_OFFLINE=1` was set in the local run and the encoder was loaded from the local folder, but network access was not blocked at OS level, so zero outbound traffic was not proven.
+- Memory and latency figures are from a Windows desktop, not from a Space's CPU basic hardware; the ~8 s load time is a local estimate.
 - Real Hugging Face and Vercel behaviour (cold-start time, timeouts, the private-Space token header) has not been exercised.
 - Free-tier limits change; check the current Space hardware and Vercel function duration before relying on them.
 

@@ -28,6 +28,7 @@ from typing import Annotated
 
 from .agents import AGENT_TITLE, CaseContext, label_names
 from .config import DISPLAY_NAMES, Settings
+from .evidence import ct_external_short, ct_normal_caution, histology_detail, limitation_lines
 from .schemas import PredictionResponse, Report
 
 log = logging.getLogger("chest_ai.report")
@@ -58,11 +59,12 @@ def next_steps(resp: PredictionResponse) -> list[str]:
 
 
 def _limitations(resp: PredictionResponse) -> list[str]:
-    out = ["Research prototype trained on public datasets; it has not been validated on external or prospective data.",
+    out = ["Research prototype trained on public datasets; it has not been validated on prospective data.",
            "The model sees one 2D image only, with no clinical history, prior imaging or other slices."]
-    if resp.modality == "ct":
-        out.append("The CT test set was small, so per-class performance estimates are uncertain.")
-    return out
+    out.extend(limitation_lines(resp.modality))
+    if resp.modality == "ct" and resp.prediction.label != "normal":
+        out.pop()  # the 'normal is not reassurance' line only applies to a normal result
+    return out[:4]
 
 
 def _pct(x: float) -> str:
@@ -76,14 +78,24 @@ class TemplateReporter:
         p = resp.prediction
         second = p.probabilities[1]
         calibrated = "calibrated " if resp.model.calibrated else "uncalibrated "
-        summary = (f"The {MODALITY_TEXT[resp.modality]} was classified as {p.display_name} with {_pct(p.confidence)} {calibrated}confidence "
-                   f"by a {len(p.probabilities)}-class model. This is an automated research output, not a diagnosis.")
-        obs = [f"Most likely class: {p.display_name} ({_pct(p.confidence)}); next most likely: {second.display_name} ({_pct(second.probability)}).",
-               f"The gap between the top two classes is {_pct(p.margin)}."]
+        if resp.detector is not None:   # the CT detector: say what it did, with its raw score, never a diagnosis or a tumor type
+            d = resp.detector
+            verdict = "flagged as suspicious for malignancy" if p.label == "malignant" else "not flagged for malignancy"
+            summary = (f"The {MODALITY_TEXT[resp.modality]} was {verdict} by the CT detector (score {d.score:+.1f}, threshold {d.threshold:+.1f}; "
+                       "the score is not a calibrated probability). This is an automated research output, not a diagnosis.")
+            obs = [f"Detector score {d.score:+.1f} against an operating threshold of {d.threshold:+.1f}: the higher above it, the stronger the evidence of a suspicious finding.",
+                   "The detector does not give a tumor type; only histology can."]
+        else:
+            summary = (f"The {MODALITY_TEXT[resp.modality]} was classified as {p.display_name} with {_pct(p.confidence)} {calibrated}confidence "
+                       f"by a {len(p.probabilities)}-class model. This is an automated research output, not a diagnosis.")
+            obs = [f"Most likely class: {p.display_name} ({_pct(p.confidence)}); next most likely: {second.display_name} ({_pct(second.probability)}).",
+                   f"The gap between the top two classes is {_pct(p.margin)}."]
         check = {"in_distribution": "The image passed the input check (it resembles the training data).",
                  "out_of_distribution": "The image FAILED the input check: it does not resemble the training data, so the class is unreliable.",
                  "unchecked": "The input check was not run for this model."}[resp.input_check.status]
         obs.append(check)
+        if resp.modality == "ct" and p.label == "normal":
+            obs.append(ct_normal_caution())
         if resp.review_recommended:
             reasons = {"low_confidence": "low confidence", "ambiguous_top_two": "two classes are close", "out_of_distribution": "input check failed"}
             obs.append("Flagged for human review: " + ", ".join(reasons[r] for r in resp.review_reasons) + ".")
@@ -99,12 +111,24 @@ class TemplateReporter:
             summary = "The tumor board could not agree: the CT and histology agents reached different conclusions, so no consensus label is given. This is an automated research output, not a diagnosis."
         else:
             how = {"concordant": "CT and histology agree", "single_source": "based on one modality only"}[c.agreement]
-            summary = (f"Tumor board consensus: {c.display_name} at {c.confidence * 100:.0f}% (the lowest agent confidence); {how}. "
+            with_ct = any(o.modality == "ct" and o.status == "ok" for o in ctx.opinions)
+            # a percentage is only shown when no uncalibrated CT score is involved
+            conf = "" if with_ct else f" at {c.confidence * 100:.0f}% (the lowest agent confidence)"
+            uncal = " The CT detector's score is not a calibrated probability." if with_ct else ""
+            summary = (f"Tumor board consensus: {c.display_name}{conf}; {how}.{uncal} "
                        "This is an automated research output, not a diagnosis.")
+        if any(o.modality == "ct" and o.status == "ok" and o.analysis.prediction.label == "normal" for o in ctx.opinions):
+            summary += " " + ct_normal_caution()
+        summary = summary[:500]
         obs = [r for r in c.rationale][:5]
-        limits = ["Research prototype: each model was validated on one public dataset only, and its accuracy on other sources is unknown.",
-                  "Each agent sees one 2D image, with no clinical history, prior imaging or other slices.",
-                  "CT and histology models come from different datasets and patients; agreement between them is a consistency check, not independent confirmation."]
+        used = {o.modality for o in ctx.opinions if o.status == "ok"}
+        limits = ["Each agent sees one 2D image, with no clinical history, prior imaging or other slices."]
+        if "ct" in used:
+            limits.append(ct_external_short())
+        if "histology" in used:
+            limits.append(histology_detail())
+        if len(used) == 2:
+            limits.append("CT and histology models come from different datasets and patients; agreement is a consistency check, not independent confirmation.")
         steps = []
         if c.label == "indeterminate":
             steps.append("Resolve the disagreement between CT and histology in a multidisciplinary review.")
@@ -144,8 +168,10 @@ def build_user_text(resp: PredictionResponse) -> str:
     p = resp.prediction
     top = "; ".join(f"{c.display_name} {_pct(c.probability)}" for c in p.probabilities[:3])
     flags = ", ".join(resp.review_reasons) or "none"
+    result = (f"CT detector result: {p.display_name} (score {resp.detector.score:+.1f} vs threshold {resp.detector.threshold:+.1f}; NOT a calibrated probability; it never names a tumor type)"
+              if resp.detector is not None else f"Classifier result (calibrated probabilities): {top}")
     return (f"Image type: {MODALITY_TEXT[resp.modality]}.\n"
-            f"Classifier result (calibrated probabilities): {top}.\n"
+            f"{result}.\n"
             f"Input check: {resp.input_check.status}. Review flags: {flags}.\n"
             "Write the JSON report now.")
 
@@ -160,9 +186,9 @@ def check_consistency(draft: LlmDraft, allowed: set[str]) -> None:
     if "http" in text or "www." in text:
         raise ReportError("report contains a link")
     own = {_norm(a) for a in allowed}
-    for name in DISPLAY_NAMES.values():
+    for label, name in DISPLAY_NAMES.items():
         n = _norm(name)
-        if n == "normal" or n in own:
+        if label in ("normal", "malignant") or n in own:
             continue
         if n in text:
             known = ", ".join(sorted(allowed)) or "none"

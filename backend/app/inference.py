@@ -10,16 +10,18 @@ from typing import Any, Protocol
 import numpy as np
 from PIL import Image
 
-from .config import CANONICAL_LABELS, DISPLAY_NAMES, MODALITY_ARTIFACTS, Settings
+from .config import CANONICAL_LABELS, DINO_HEAD_STEM, DINO_HUB_ID, MODALITY_ARTIFACTS, Settings, display_name
+from .dino import DinoDetector, DinoEmbedder, load_artifacts, resolve_encoder_source
 from .ood import OodStats, load_ood
 from .preprocess import to_array
-from .schemas import ClassProbability, InputCheck, ModelInfo, Prediction
+from .schemas import ClassProbability, DetectorInfo, InputCheck, ModelInfo, Prediction
 
 
 @dataclass
 class Inference:
     logits: np.ndarray
     input_check: InputCheck
+    detector: DetectorInfo | None = None   # only the CT detector reports a raw score
 
 
 class Registry(Protocol):
@@ -41,7 +43,7 @@ def make_prediction(info: ModelInfo, logits: np.ndarray, settings: Settings) -> 
         raise ValueError(f"model produced {len(logits)} logits for {len(info.classes)} classes")
     probs = softmax(logits, info.temperature)
     order = np.argsort(-probs, kind="stable")
-    ranked = [ClassProbability(label=info.classes[i], display_name=DISPLAY_NAMES[info.classes[i]],
+    ranked = [ClassProbability(label=info.classes[i], display_name=display_name(info.modality, info.classes[i]),
                                probability=round(float(probs[i]), 6)) for i in order]
     top, second = ranked[0], ranked[1]
     pred = Prediction(label=top.label, display_name=top.display_name, confidence=top.probability,
@@ -65,12 +67,13 @@ def check_input(ood: OodStats | None, feature: np.ndarray) -> InputCheck:
 @dataclass
 class _Bundle:
     info: ModelInfo
-    module: Any
-    resize: int
-    crop: int
-    mean: list[float]
-    std: list[float]
-    ood: OodStats | None = None
+    module: Any = None          # EfficientNet (histology); None for the CT detector
+    resize: int = 0
+    crop: int = 0
+    mean: list[float] | None = None
+    std: list[float] | None = None
+    ood: Any = None             # OodStats or KnnGuard (same score / is_ood / threshold interface)
+    detector: DinoDetector | None = None
 
 
 class ModelRegistry:
@@ -86,6 +89,11 @@ class ModelRegistry:
     def infer(self, modality: str, image: Image.Image) -> Inference:
         import torch  # lazy: schemas/preprocess/tests never need torch
         b = self._b[modality]
+        if b.detector is not None:   # CT: frozen DINOv2 -> linear score. logits = [0, score - threshold] so softmax gives sigmoid(score - threshold) for "malignant"
+            score, feature = b.detector.infer(image)
+            thr = b.detector.head.threshold
+            return Inference(np.array([0.0, score - thr]), check_input(b.detector.guard, feature),
+                             DetectorInfo(score=round(score, 6), threshold=round(thr, 6)))
         x = torch.from_numpy(to_array(image, b.resize, b.crop, b.mean, b.std)).unsqueeze(0)
         with torch.inference_mode():
             m = b.module  # same computation as torchvision's EfficientNet.forward, but we keep the pooled features
@@ -93,13 +101,22 @@ class ModelRegistry:
             logits = m.classifier(feat)
         return Inference(logits[0].float().cpu().numpy(), check_input(b.ood, feat[0].float().cpu().numpy()))
 
+    @staticmethod
+    def _load_ct(settings: Settings) -> _Bundle:
+        art = load_artifacts(settings.models_dir, DINO_HEAD_STEM)          # raises when the export is missing: CT is never silently served by an old model
+        source, revision = resolve_encoder_source(settings.models_dir, settings.dino_path, DINO_HUB_ID)
+        det = DinoDetector(DinoEmbedder(source), art, revision)
+        info = ModelInfo(modality="ct", name="onco-ct-dinov2-linear", architecture="dinov2-base + linear head",
+                         version=art.version, classes=["normal", "malignant"], calibrated=False, temperature=1.0)
+        return _Bundle(info=info, ood=art.guard, detector=det)
+
     @classmethod
     def load(cls, settings: Settings) -> "ModelRegistry":
         import torch
         import torchvision
 
         torch.set_num_threads(settings.torch_threads)
-        bundles: dict[str, _Bundle] = {}
+        bundles: dict[str, _Bundle] = {"ct": cls._load_ct(settings)}      # CT first: it is the modality the app leads with
         for modality, stem in MODALITY_ARTIFACTS.items():
             weights, meta_path = settings.models_dir / f"model_{stem}.pt", settings.models_dir / f"labels_{stem}.json"
             if not weights.exists() or not meta_path.exists():

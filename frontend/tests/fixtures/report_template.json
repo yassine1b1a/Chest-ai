@@ -1,81 +1,78 @@
 {
-  "schema_version": "1.4",
-  "request_id": "0570e58815884905a39d2ac72447eb52",
+  "schema_version": "1.5",
+  "request_id": "6f563698b72e48ab82b1d6db488c85a3",
   "analysis": {
-    "schema_version": "1.4",
-    "request_id": "0570e58815884905a39d2ac72447eb52",
+    "schema_version": "1.5",
+    "request_id": "6f563698b72e48ab82b1d6db488c85a3",
     "modality": "ct",
     "model": {
       "modality": "ct",
-      "name": "onco-ct-effnet-b0",
-      "architecture": "efficientnet_b0",
-      "version": "db4d900f2cec",
+      "name": "onco-ct-dinov2-linear",
+      "architecture": "dinov2-base + linear head",
+      "version": "4e7c07258bc5",
       "classes": [
-        "adenocarcinoma",
-        "large_cell_carcinoma",
         "normal",
-        "squamous_cell_carcinoma"
+        "malignant"
       ],
-      "calibrated": true,
-      "temperature": 0.6237403750419617
+      "calibrated": false,
+      "temperature": 1.0
     },
     "image": {
-      "width": 630,
-      "height": 630,
-      "sha256": "72c73d874d0a738aabcec7a062c7d162bd953011d060768f96f2c5d740857ea1"
+      "width": 371,
+      "height": 251,
+      "sha256": "5f2585d2181d06cd4e3777d93036303402acc490b56451b974413d9b7aff7c56"
     },
     "input_check": {
       "status": "in_distribution",
-      "score": 4038.2784,
-      "threshold": 4275.4647
+      "score": 0.0063,
+      "threshold": 0.2922
     },
     "prediction": {
       "label": "normal",
-      "display_name": "Normal",
-      "confidence": 0.886464,
-      "margin": 0.822438,
+      "display_name": "No malignancy flagged",
+      "confidence": 0.999566,
+      "margin": 0.999132,
       "probabilities": [
         {
           "label": "normal",
-          "display_name": "Normal",
-          "probability": 0.886464
+          "display_name": "No malignancy flagged",
+          "probability": 0.999566
         },
         {
-          "label": "squamous_cell_carcinoma",
-          "display_name": "Squamous cell carcinoma",
-          "probability": 0.064026
-        },
-        {
-          "label": "large_cell_carcinoma",
-          "display_name": "Large cell carcinoma",
-          "probability": 0.046744
-        },
-        {
-          "label": "adenocarcinoma",
-          "display_name": "Adenocarcinoma",
-          "probability": 0.002765
+          "label": "malignant",
+          "display_name": "Suspicious for malignancy",
+          "probability": 0.000434
         }
       ]
     },
+    "detector": {
+      "kind": "linear_score",
+      "score": -7.741118,
+      "threshold": 0.0
+    },
     "review_recommended": false,
     "review_reasons": [],
-    "warnings": [],
-    "latency_ms": 105.73,
+    "warnings": [
+      "uncalibrated_model"
+    ],
+    "latency_ms": 251.71,
     "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
   },
   "report": {
     "source": "template",
     "generator": "template-v1",
-    "summary": "The chest CT slice was classified as Normal with 89% calibrated confidence by a 4-class model. This is an automated research output, not a diagnosis.",
+    "summary": "The chest CT slice was not flagged for malignancy by the CT detector (score -7.7, threshold +0.0; the score is not a calibrated probability). This is an automated research output, not a diagnosis.",
     "observations": [
-      "Most likely class: Normal (89%); next most likely: Squamous cell carcinoma (6%).",
-      "The gap between the top two classes is 82%.",
-      "The image passed the input check (it resembles the training data)."
+      "Detector score -7.7 against an operating threshold of +0.0: the higher above it, the stronger the evidence of a suspicious finding.",
+      "The detector does not give a tumor type; only histology can.",
+      "The image passed the input check (it resembles the training data).",
+      "No malignancy flagged is not reassurance: on the outside-hospital test the detector missed 9% of malignant slices, and that was one hospital only."
     ],
     "limitations": [
-      "Research prototype trained on public datasets; it has not been validated on external or prospective data.",
+      "Research prototype trained on public datasets; it has not been validated on prospective data.",
       "The model sees one 2D image only, with no clinical history, prior imaging or other slices.",
-      "The CT test set was small, so per-class performance estimates are uncertain."
+      "Outside-hospital test (IQ-OTH/NCCD, 300 slices, 2026-11): the CT detector flagged 91% of malignant slices and cleared 76% of normal ones (AUC 0.93); one hospital only.",
+      "No malignancy flagged is not reassurance: on the outside-hospital test the detector missed 9% of malignant slices, and that was one hospital only."
     ],
     "next_steps": [
       "Have a qualified radiologist or pathologist review the original image; this output is not a diagnosis.",

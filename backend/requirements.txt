@@ -4,5 +4,6 @@ pydantic>=2.6
 python-multipart>=0.0.9
 pillow>=10.3
 numpy>=1.26
+transformers>=4.44
 # CPU build of PyTorch (install separately, see README):
 #   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu

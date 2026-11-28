@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ERROR_TITLES, analyzeCase, type ApiFailure } from "@/lib/api-client";
 import type { AgentOpinion, CaseResponse, Modality } from "@/lib/contract";
-import { AGREEMENT_TEXT, BOARD_REASON_TEXT, MODALITY_INFO, pct } from "@/lib/text";
+import { AGREEMENT_TEXT, BOARD_REASON_TEXT, DETECTOR_NOT_PROBABILITY, MODALITY_INFO, detectorLine, pct } from "@/lib/text";
 import { validateImageFile } from "@/lib/validate";
+import { CT_NORMAL_CAUTION, needsNormalCaution } from "@/lib/evidence";
 import { Dropzone } from "./dropzone";
+import { EvidenceBanner, NeutralNote } from "./evidence-banner";
 import { ReportBody } from "./report-panel";
 
 type Slot = { file: File | null; previewUrl: string | null; problem: string | null };
@@ -87,7 +89,12 @@ export function Board() {
       </section>
 
       <section aria-label="Board result" aria-live="polite" aria-busy={loading} className="rounded-2xl border border-line bg-surface p-5">
-        {phase.kind === "idle" && <p className="py-10 text-center text-sm text-muted">No case yet. The consensus, each agent&apos;s opinion, quality checks and a written report will appear here.</p>}
+        {phase.kind === "idle" && (
+          <div className="space-y-4 py-6">
+            <p className="text-center text-sm text-muted">No case yet. The consensus, each agent&apos;s opinion, quality checks and a written report will appear here.</p>
+            <EvidenceBanner modalities={[]} />
+          </div>
+        )}
         {phase.kind === "loading" && (
           <div role="status" aria-label="Board in session" className="space-y-3">
             <div className="skeleton h-8 w-72 rounded" />
@@ -111,7 +118,10 @@ export function Board() {
 function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => void }) {
   const k = data.consensus;
   const indeterminate = k.label === "indeterminate";
-  const overridable = data.opinions.some((o) => o.status === "rejected" && o.rejection?.code === "out_of_distribution");
+  const usable = data.opinions.filter((o) => o.status === "ok");
+  const usedModalities: Modality[] = (usable.length ? usable : data.opinions).map((o) => o.modality);
+  const ctNormal = usable.some((o) => o.analysis && needsNormalCaution(o.modality, o.analysis.prediction.label));
+  const overridable =data.opinions.some((o) => o.status === "rejected" && o.rejection?.code === "out_of_distribution");
   const [copied, setCopied] = useState(false);
   const json = JSON.stringify(data, null, 2);
   const copy = async () => {
@@ -131,7 +141,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
           <p className="text-xs font-medium uppercase tracking-wide text-muted">Consensus · {AGREEMENT_TEXT[k.agreement]}</p>
           <h2 className={`mt-1 text-2xl font-semibold tracking-tight ${indeterminate ? "text-warn" : ""}`}>{k.display_name}</h2>
         </div>
-        {k.confidence !== null && (
+        {k.confidence !== null && !usedModalities.includes("ct") && (
           <div className="text-right">
             <p className="text-3xl font-semibold tabular-nums">{pct(k.confidence)}</p>
             <p className="text-xs text-muted">lowest agent confidence</p>
@@ -148,6 +158,10 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
             ))}
           </ul>
         </div>
+      ) : usedModalities.includes("ct") ? (
+        <NeutralNote>
+          No review flag was raised, but the CT detector has been tested on only one outside hospital and its score is not a probability, so agreement is not confirmation. A clinician must review every case.
+        </NeutralNote>
       ) : (
         <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
           {k.agreement === "single_source"
@@ -155,6 +169,12 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
             : "The agents agree and are above the review thresholds. A clinician should still review every case."}
         </p>
       )}
+
+      {ctNormal && (
+        <p role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm font-semibold text-warn">{CT_NORMAL_CAUTION}</p>
+      )}
+
+      <EvidenceBanner modalities={usedModalities} />
 
       <ul className="list-disc space-y-0.5 pl-5 text-sm">
         {k.rationale.map((r) => (
@@ -216,11 +236,19 @@ function AgentCard({ opinion: o }: { opinion: AgentOpinion }) {
         </div>
       ) : o.analysis ? (
         <div className="mt-2 space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="text-lg font-semibold">{o.analysis.prediction.display_name}</p>
-            <p className="tabular-nums text-muted">{pct(o.analysis.prediction.confidence)}</p>
-          </div>
-          <ul className="space-y-1">
+          {o.analysis.detector ? (
+            <div>
+              <p className="text-lg font-semibold">{o.analysis.prediction.display_name}</p>
+              <p className="tabular-nums text-muted">{detectorLine(o.analysis.detector)}</p>
+              <p className="mt-1 text-xs text-muted">{DETECTOR_NOT_PROBABILITY}</p>
+            </div>
+          ) : (
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-lg font-semibold">{o.analysis.prediction.display_name}</p>
+              <p className="tabular-nums text-muted">{pct(o.analysis.prediction.confidence)}</p>
+            </div>
+          )}
+          {!o.analysis.detector && <ul className="space-y-1">
             {o.analysis.prediction.probabilities.map((c, i) => (
               <li key={c.label}>
                 <div className="flex justify-between text-xs">
@@ -232,7 +260,7 @@ function AgentCard({ opinion: o }: { opinion: AgentOpinion }) {
                 </div>
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
       ) : null}
     </section>

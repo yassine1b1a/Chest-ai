@@ -7,7 +7,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 export const metadata: Metadata = {
   title: "Chest AI",
-  description: "Research prototype: lung CT and histology classification with calibrated confidence and human-review flags.",
+  description: "Research prototype: lung CT malignancy detection and histology classification with human-review flags.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -8,8 +8,11 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DEFAULT_MODELS_DIR = BACKEND_DIR.parent / "models"
 
-# public modality name -> artifact stem on disk (model_<stem>.pt, labels_<stem>.json)
-MODALITY_ARTIFACTS = {"ct": "ct", "histology": "hist"}
+# public modality name -> artifact stem on disk (model_<stem>.pt, labels_<stem>.json). Only histology uses an EfficientNet now:
+# CT is the DINOv2 detector (dino_head_ct.npz/json + the pinned encoder), see app/dino.py.
+MODALITY_ARTIFACTS = {"histology": "hist"}
+DINO_HEAD_STEM = "dino_head_ct"
+DINO_HUB_ID = "facebook/dinov2-base"
 
 # training-time class folder names -> canonical, modality-independent label ids
 CANONICAL_LABELS = {
@@ -25,9 +28,16 @@ CANONICAL_LABELS = {
 DISPLAY_NAMES = {
     "adenocarcinoma": "Adenocarcinoma",
     "large_cell_carcinoma": "Large cell carcinoma",
+    "malignant": "Suspicious for malignancy",
     "normal": "Normal",
     "squamous_cell_carcinoma": "Squamous cell carcinoma",
 }
+# The CT model is a malignancy DETECTOR: "normal" must never read as a clean bill of health, so its wording differs from histology's.
+CT_DISPLAY_NAMES = {"malignant": "Suspicious for malignancy", "normal": "No malignancy flagged"}
+
+
+def display_name(modality: str, label: str) -> str:
+    return (CT_DISPLAY_NAMES if modality == "ct" else DISPLAY_NAMES)[label]
 
 
 @dataclass(frozen=True)
@@ -41,6 +51,7 @@ class Settings:
     ambiguity_margin: float = 0.20  # top1 - top2 below this -> human review recommended
     cors_origins: tuple[str, ...] = ("http://localhost:3000",)
     torch_threads: int = 2
+    dino_path: str = ""               # local dir of the pinned DINOv2 snapshot; "" = models_dir/dinov2-base if present, else the Hub id (needs network)
     report_backend: str = "template"  # "template" (offline, default) or "medgemma" (the image is sent to the configured endpoint)
     medgemma_url: str = ""            # OpenAI-compatible chat completions URL, e.g. https://<endpoint>.endpoints.huggingface.cloud/v1/chat/completions
     medgemma_token: str = field(default="", repr=False)  # secret: never logged, never returned
@@ -59,6 +70,7 @@ def load_settings() -> Settings:
         ambiguity_margin=float(env.get("CHEST_AMBIGUITY_MARGIN", "0.20")),
         cors_origins=tuple(o.strip() for o in env.get("CHEST_CORS_ORIGINS", "http://localhost:3000").split(",") if o.strip()),
         torch_threads=int(env.get("CHEST_TORCH_THREADS", "2")),
+        dino_path=env.get("CHEST_DINO_PATH", "").strip(),
         report_backend=env.get("CHEST_REPORT_BACKEND", "template").strip().lower(),
         medgemma_url=env.get("CHEST_MEDGEMMA_URL", "").strip(),
         medgemma_token=env.get("CHEST_MEDGEMMA_TOKEN", "").strip(),

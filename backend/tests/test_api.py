@@ -1,4 +1,6 @@
-import hashlib
+﻿import hashlib
+
+import pytest
 
 from app.schemas import ErrorResponse, InputCheck, PredictionResponse
 
@@ -21,10 +23,13 @@ def test_predict_ct_returns_valid_contract(client):
     r = _post(client, "ct", data)
     assert r.status_code == 200
     body = PredictionResponse.model_validate(r.json())  # strict: extra/missing fields fail
-    assert body.modality == "ct" and body.prediction.label == "adenocarcinoma"
+    assert body.modality == "ct" and body.prediction.label == "malignant" and body.prediction.display_name == "Suspicious for malignancy"
+    assert body.model.classes == ["normal", "malignant"] and body.model.calibrated is False
+    assert body.detector is not None and body.detector.kind == "linear_score" and body.detector.score > body.detector.threshold
     assert abs(sum(p.probability for p in body.prediction.probabilities) - 1) < 1e-3
     assert body.image.sha256 == hashlib.sha256(data).hexdigest()
-    assert body.review_recommended is False and body.warnings == []
+    assert body.review_recommended is False and body.warnings == ["uncalibrated_model"]  # the CT score is not a calibrated probability
+    assert body.schema_version == "1.5"
     assert r.headers["X-Request-ID"] == body.request_id
     assert "not a diagnosis" in body.disclaimer.lower()
 
@@ -32,12 +37,14 @@ def test_predict_ct_returns_valid_contract(client):
 def test_histology_is_flagged_uncalibrated(client):
     body = PredictionResponse.model_validate(_post(client, "histology", png_bytes(fmt="JPEG"), "a.jpg", "image/jpeg").json())
     assert body.warnings == ["uncalibrated_model"] and body.prediction.label == "normal"
+    assert body.detector is None and body.prediction.display_name == "Normal"  # only the CT detector reports a raw score
 
 
 def test_low_confidence_recommends_review(make_client):
-    with make_client(FakeRegistry(ct_probs=(0.40, 0.35, 0.15, 0.10))) as c:
+    with make_client(FakeRegistry(ct_probs=(0.45, 0.55))) as c:
         body = PredictionResponse.model_validate(_post(c, "ct", png_bytes()).json())
     assert body.review_recommended and set(body.review_reasons) == {"low_confidence", "ambiguous_top_two"}
+    assert body.prediction.label == "malignant" and body.detector.score == pytest.approx(0.2007, abs=1e-3)
 
 
 def _err(r, status, code):
@@ -95,6 +102,7 @@ OOD = InputCheck(status="out_of_distribution", score=900.0, threshold=150.0)
 def test_in_distribution_input_is_reported(client):
     body = PredictionResponse.model_validate(_post(client, "ct", png_bytes()).json())
     assert body.input_check.status == "in_distribution" and "out_of_distribution" not in body.review_reasons
+    assert body.warnings == ["uncalibrated_model"]
 
 
 def test_out_of_distribution_is_rejected_by_default(make_client):
@@ -114,7 +122,7 @@ def test_out_of_distribution_can_be_overridden_explicitly_and_forces_review(make
 def test_missing_guard_is_surfaced_as_a_warning(make_client):
     with make_client(FakeRegistry(input_check=InputCheck(status="unchecked"))) as c:
         body = PredictionResponse.model_validate(_post(c, "ct", png_bytes()).json())
-    assert body.input_check.status == "unchecked" and "ood_guard_unavailable" in body.warnings
+    assert body.input_check.status == "unchecked" and set(body.warnings) == {"uncalibrated_model", "ood_guard_unavailable"}
 
 
 def test_internal_error_is_wrapped(make_client):

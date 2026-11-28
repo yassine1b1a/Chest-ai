@@ -1,64 +1,57 @@
 {
-  "schema_version": "1.4",
-  "request_id": "0c0116078715492cb39ce7d49819b2c9",
+  "schema_version": "1.5",
+  "request_id": "8fc2d997caa24a4f953cebfb15ca9385",
   "modality": "ct",
   "model": {
     "modality": "ct",
-    "name": "onco-ct-effnet-b0",
-    "architecture": "efficientnet_b0",
-    "version": "d226f39e5d27",
+    "name": "onco-ct-dinov2-linear",
+    "architecture": "dinov2-base + linear head",
+    "version": "4e7c07258bc5",
     "classes": [
-      "adenocarcinoma",
-      "large_cell_carcinoma",
       "normal",
-      "squamous_cell_carcinoma"
+      "malignant"
     ],
-    "calibrated": true,
-    "temperature": 0.62
+    "calibrated": false,
+    "temperature": 1.0
   },
   "image": {
-    "width": 380,
-    "height": 400,
-    "sha256": "32d6e49998248a4258ba167294fcbf687f1bb01823ffaf1f8686943df13ab6ce"
+    "width": 381,
+    "height": 282,
+    "sha256": "a26da6307c6099f28ac8c27b20af3bc80ba43a007420f16e65a00574c4f3040f"
   },
   "input_check": {
-    "status": "unchecked",
-    "score": null,
-    "threshold": null
+    "status": "in_distribution",
+    "score": 0.0442,
+    "threshold": 0.2922
   },
   "prediction": {
-    "label": "squamous_cell_carcinoma",
-    "display_name": "Squamous cell carcinoma",
-    "confidence": 1.0,
-    "margin": 1.0,
+    "label": "malignant",
+    "display_name": "Suspicious for malignancy",
+    "confidence": 0.999446,
+    "margin": 0.998892,
     "probabilities": [
       {
-        "label": "squamous_cell_carcinoma",
-        "display_name": "Squamous cell carcinoma",
-        "probability": 1.0
-      },
-      {
-        "label": "adenocarcinoma",
-        "display_name": "Adenocarcinoma",
-        "probability": 0.0
-      },
-      {
-        "label": "large_cell_carcinoma",
-        "display_name": "Large cell carcinoma",
-        "probability": 0.0
+        "label": "malignant",
+        "display_name": "Suspicious for malignancy",
+        "probability": 0.999446
       },
       {
         "label": "normal",
-        "display_name": "Normal",
-        "probability": 0.0
+        "display_name": "No malignancy flagged",
+        "probability": 0.000554
       }
     ]
+  },
+  "detector": {
+    "kind": "linear_score",
+    "score": 7.496944,
+    "threshold": 0.0
   },
   "review_recommended": false,
   "review_reasons": [],
   "warnings": [
-    "ood_guard_unavailable"
+    "uncalibrated_model"
   ],
-  "latency_ms": 64.68,
+  "latency_ms": 254.56,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

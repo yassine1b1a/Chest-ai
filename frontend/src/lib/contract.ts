@@ -1,16 +1,16 @@
 /**
- * Mirror of backend/app/schemas.py (schema version 1.0). Strict on purpose: if the backend
+ * Mirror of backend/app/schemas.py (schema version 1.5). Strict on purpose: if the backend
  * adds/removes a field, parsing fails loudly instead of the UI silently showing wrong data.
  */
 import { z } from "zod";
 
-export const SCHEMA_VERSION = "1.4" as const;
+export const SCHEMA_VERSION = "1.5" as const;
 
 export const MODALITIES = ["ct", "histology"] as const;
 export type Modality = (typeof MODALITIES)[number];
 export const isModality = (v: string): v is Modality => (MODALITIES as readonly string[]).includes(v);
 
-export const CanonicalLabel = z.enum(["adenocarcinoma", "large_cell_carcinoma", "normal", "squamous_cell_carcinoma"]);
+export const CanonicalLabel = z.enum(["adenocarcinoma", "large_cell_carcinoma", "malignant", "normal", "squamous_cell_carcinoma"]);
 export type CanonicalLabel = z.infer<typeof CanonicalLabel>;
 
 const ModalitySchema = z.enum(MODALITIES);
@@ -77,6 +77,10 @@ export const InputCheckSchema = z
   });
 export type InputCheck = z.infer<typeof InputCheckSchema>;
 
+/** Raw output of a linear-score detector (the CT model). `score` is logit-like, NOT a probability: prediction.* is sigmoid(score - threshold) and the model is uncalibrated. */
+export const DetectorSchema = z.object({ kind: z.literal("linear_score"), score: z.number(), threshold: z.number() }).strict();
+export type Detector = z.infer<typeof DetectorSchema>;
+
 export const PredictionResponseSchema = z
   .object({
     schema_version: z.literal(SCHEMA_VERSION),
@@ -86,6 +90,7 @@ export const PredictionResponseSchema = z
     image: ImageInfoSchema,
     input_check: InputCheckSchema,
     prediction: PredictionSchema,
+    detector: DetectorSchema.nullable(),
     review_recommended: z.boolean(),
     review_reasons: z.array(ReviewReason),
     warnings: z.array(WarningCode),
@@ -176,7 +181,7 @@ export const QualityReviewSchema = z
 export const BoardReason = z.enum(["discordant_modalities", "low_confidence", "ambiguous_top_two", "input_check_failed"]);
 export const ConsensusSchema = z
   .object({
-    label: z.enum(["adenocarcinoma", "large_cell_carcinoma", "normal", "squamous_cell_carcinoma", "indeterminate"]),
+    label: z.enum(["adenocarcinoma", "large_cell_carcinoma", "malignant", "normal", "squamous_cell_carcinoma", "indeterminate"]),
     display_name: z.string(),
     agreement: z.enum(["single_source", "concordant", "discordant"]),
     confidence: z.number().min(0).max(1).nullable(),
@@ -211,3 +216,4 @@ export const CaseResponseSchema = z
     if (!r.opinions.some((o) => o.status === "ok")) ctx.addIssue({ code: "custom", message: "a case needs at least one usable opinion" });
   });
 export type CaseResponse = z.infer<typeof CaseResponseSchema>;
+

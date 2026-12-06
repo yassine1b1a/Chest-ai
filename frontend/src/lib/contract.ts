@@ -197,7 +197,7 @@ export const HealthSchema = z
 export type Health = z.infer<typeof HealthSchema>;
 
 /** What the browser's status pill shows (adds "offline" for when the backend cannot be reached). */
-export type BackendStatus = { state: "ok" | "degraded" | "offline"; modelsLoaded: Modality[] };
+export type BackendStatus = { state: "ok" | "degraded" | "offline"; modelsLoaded: Modality[]; reason?: string };
 
 /** Tumor board (schema 1.4): specialist agents + a chair that builds the consensus. */
 export const AgentName = z.enum(["radiology", "pathology"]);

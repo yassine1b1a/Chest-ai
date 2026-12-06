@@ -1,6 +1,6 @@
 ﻿# Assembles deploy\dist\space : a folder you push to a (PRIVATE) Hugging Face Space. Run from the repo root:  .\deploy\build-space.ps1
 # -ModelsDir (optional, default = <repo>\models) lets you build from, or test the checks against, another models folder.
-param([string]$ModelsDir = "")
+param([string]$ModelsDir = "", [switch]$NoSubtype)   # -NoSubtype: leave the CT subtype head out even if it exists (the app then shows no subtype hint)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $PSScriptRoot "dist\space"
@@ -18,7 +18,7 @@ if ($missing.Count -gt 0) {
     throw ("Missing required files, refusing to build (never deploy without every model and guard file):`n  " + ($missing -join "`n  ") +
            "`nSee models\README.md for where each file comes from.")
 }
-$subPresent = @($subtype | Where-Object { Test-Path (Join-Path $models $_) })
+$subPresent = if ($NoSubtype) { @() } else { @($subtype | Where-Object { Test-Path (Join-Path $models $_) }) }
 if ($subPresent.Count -eq 1) {
     throw ("Only one of the two subtype files exists (found: models\" + $subPresent[0] + "). Provide BOTH dino_subtype_ct.npz and dino_subtype_ct.json, or neither. Refusing to build.")
 }

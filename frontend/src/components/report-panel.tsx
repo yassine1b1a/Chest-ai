@@ -28,7 +28,7 @@ export function ReportPanel({ modality, file, analysis }: { modality: Modality; 
   };
 
   return (
-    <section aria-label="Written report" className="rounded-2xl border border-line p-4 text-sm">
+    <section aria-label="Written report" className="rounded-lg border border-line p-4 text-sm">
       <div className="flex items-center justify-between gap-3">
         <div>
           <Eyebrow>Optional</Eyebrow>
@@ -66,7 +66,7 @@ export function ReportBody({ data }: { data: { report: ReportResponse["report"];
         {report.source === "medgemma" ? `Drafted by ${report.generator} from the image and the classifier result` : "Standard template built from the classifier result"}
         {fallback ? " (the language model's answer was unusable, so the template was used)" : ""}
       </p>
-      <p className="font-display text-xl leading-snug">{report.summary}</p>
+      <p className="font-display text-lg leading-snug">{report.summary}</p>
       <ReportList title="Observations" items={report.observations} />
       <ReportList title="Limitations" items={report.limitations} />
       <ReportList title="Suggested next steps" items={report.next_steps} />

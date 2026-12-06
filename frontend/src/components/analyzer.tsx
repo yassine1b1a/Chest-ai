@@ -97,7 +97,7 @@ export function Analyzer() {
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <section aria-labelledby="analyze-heading" className="card p-5 sm:p-6">
         <Eyebrow>Step 1</Eyebrow>
-        <h2 id="analyze-heading" className="mt-1 font-display text-3xl">New analysis</h2>
+        <h2 id="analyze-heading" className="mt-1 font-display text-xl">New analysis</h2>
 
         <div role="radiogroup" aria-label="Image type" className="mt-5 grid grid-cols-2 gap-2">
           {MODALITIES.map((m) => {
@@ -110,7 +110,7 @@ export function Analyzer() {
                 aria-checked={active}
                 disabled={loading}
                 onClick={() => onModality(m)}
-                className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition disabled:cursor-not-allowed ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface hover:border-accent/50"}`}
+                className={`flex items-center gap-3 rounded-md border px-3.5 py-3 text-left transition disabled:cursor-not-allowed ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface hover:border-accent/50"}`}
               >
                 <Icon name={MODALITY_ICON[m]} className="size-6 shrink-0" />
                 <span>
@@ -155,7 +155,7 @@ export function Analyzer() {
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {history.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => setPhase({ kind: "done", data: h.data, file: h.file })} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2 text-left text-sm transition hover:border-accent/60 hover:bg-surface-2">
+                <button type="button" onClick={() => setPhase({ kind: "done", data: h.data, file: h.file })} className="flex w-full items-center justify-between gap-3 rounded-md border border-line px-3 py-2 text-left text-sm transition hover:border-accent/60 hover:bg-surface-2">
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Icon name={MODALITY_ICON[h.data.modality]} className="size-4 shrink-0 text-muted" />
                     <span className="min-w-0 truncate">
@@ -184,11 +184,11 @@ function EmptyState() {
   return (
     <div className="flex min-h-96 flex-col justify-center">
       <Eyebrow>Step 2</Eyebrow>
-      <h2 className="mt-1 font-display text-3xl">Result appears here</h2>
+      <h2 className="mt-1 font-display text-xl">Result appears here</h2>
       <ul className="mt-5 space-y-4">
         {WILL_SHOW.map(([icon, title, text]) => (
           <li key={title} className="flex gap-3.5">
-            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-accent"><Icon name={icon} className="size-[18px]" /></span>
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md border border-line bg-surface-2 text-accent"><Icon name={icon} className="size-[18px]" /></span>
             <span>
               <span className="block text-sm font-semibold">{title}</span>
               <span className="block text-sm leading-relaxed text-muted">{text}</span>
@@ -207,8 +207,8 @@ function LoadingState() {
       <div className="skeleton h-3 w-32 rounded" />
       <div className="skeleton h-12 w-4/5 rounded-lg" />
       <div className="skeleton h-3 w-full rounded-full" />
-      <div className="skeleton h-20 w-full rounded-xl" />
-      <div className="skeleton h-11 w-full rounded-xl" />
+      <div className="skeleton h-20 w-full rounded-md" />
+      <div className="skeleton h-11 w-full rounded-md" />
     </div>
   );
 }
@@ -217,11 +217,11 @@ function ErrorState({ error, modality, onRetry, onOverride }: { error: ApiFailur
   const notRightImage = error.code === "out_of_distribution" || error.code === "unsuitable_window";
   const wrongWindow = error.code === "unsuitable_window";
   return (
-    <div role="alert" className="rise rounded-2xl border border-danger/40 bg-danger-soft p-5">
+    <div role="alert" className="rise rounded-lg border border-danger/40 bg-danger-soft p-5">
       <div className="flex items-start gap-3">
         <Icon name="alert" className="mt-0.5 size-6 shrink-0 text-danger" />
         <div>
-          <p className="font-display text-2xl text-danger">{ERROR_TITLES[error.code]}</p>
+          <p className="font-display text-xl text-danger">{ERROR_TITLES[error.code]}</p>
           <p className="mt-2 text-sm leading-relaxed">{error.message}</p>
           {wrongWindow ? (
             <p className="mt-2 text-sm text-muted">

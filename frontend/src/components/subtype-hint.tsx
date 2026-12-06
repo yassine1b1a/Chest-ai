@@ -10,7 +10,7 @@ import { Chip, Disclosure } from "./ui";
 export function SubtypeHint({ subtype, compact = false }: { subtype: Subtype; compact?: boolean }) {
   const ranked = rankSubtype(subtype);
   return (
-    <section aria-label={SUBTYPE_TITLE} className={`rounded-2xl border border-line bg-surface-2/60 ${compact ? "p-3" : "p-4"}`}>
+    <section aria-label={SUBTYPE_TITLE} className={`rounded-lg border border-line bg-surface-2/60 ${compact ? "p-3" : "p-4"}`}>
       <div className="flex flex-wrap items-center gap-2">
         <h3 className={compact ? "text-xs font-semibold" : "text-sm font-semibold"}>{SUBTYPE_TITLE}</h3>
         {subtype.provisional && <Chip tone="warn">{SUBTYPE_PROVISIONAL}</Chip>}

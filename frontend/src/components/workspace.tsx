@@ -15,7 +15,7 @@ export function Workspace() {
   const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("single");
   return (
     <div className="space-y-6">
-      <div role="tablist" aria-label="Mode" className="inline-flex gap-1 rounded-2xl border border-line bg-surface p-1 shadow-[var(--shadow)]">
+      <div role="tablist" aria-label="Mode" className="flex gap-6 border-b border-line">
         {VIEWS.map((v) => {
           const on = view === v.id;
           return (
@@ -27,12 +27,12 @@ export function Workspace() {
               aria-selected={on}
               aria-controls={`panel-${v.id}`}
               onClick={() => setView(v.id)}
-              className={`flex items-center gap-2.5 rounded-xl px-4 py-2.5 text-left text-sm transition ${on ? "bg-accent text-accent-fg shadow-[0_6px_16px_-8px_var(--accent)]" : "text-muted hover:text-fg"}`}
+              className={`-mb-px flex items-center gap-2.5 border-b-2 px-0.5 pb-3 pt-1 text-left text-sm transition ${on ? "border-accent text-fg" : "border-transparent text-muted hover:text-fg"}`}
             >
-              <Icon name={v.icon} className="size-[18px]" />
+              <Icon name={v.icon} className={`size-[18px] ${on ? "text-accent" : ""}`} />
               <span>
                 <span className="block font-semibold leading-tight">{v.label}</span>
-                <span className={`hidden text-[11px] font-normal sm:block ${on ? "opacity-80" : ""}`}>{v.blurb}</span>
+                <span className="hidden text-[11px] font-normal text-muted sm:block">{v.blurb}</span>
               </span>
             </button>
           );

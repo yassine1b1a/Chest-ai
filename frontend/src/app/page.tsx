@@ -1,24 +1,34 @@
+import Link from "next/link";
 import { BackendStatusPill } from "@/components/backend-status";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Icon } from "@/components/ui";
+import { Icon, Logo } from "@/components/ui";
 import { Workspace } from "@/components/workspace";
 
-const STEPS = ["Add an image", "Run the analysis", "Review the flags"] as const;
+const STEPS = [
+  ["01", "Add an image", "A CT slice or an H&E patch"],
+  ["02", "Run the analysis", "Detector or classifier, with input checks"],
+  ["03", "Review the flags", "Every result lists its limits"],
+] as const;
 
 export default function Home() {
   return (
     <>
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-bg/80 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-accent text-accent-fg shadow-[0_8px_20px_-10px_var(--accent)]">
-              <Icon name="lung" className="size-6" />
+      <div className="border-b border-warn/25 bg-warn-soft">
+        <p className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-1.5 text-xs text-warn sm:px-6">
+          <Icon name="alert" className="size-3.5 shrink-0" />
+          <span><strong className="font-semibold">Research prototype, not a medical device.</strong> Results flag images for human review and are never a diagnosis.</span>
+        </p>
+      </div>
+
+      <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
+          <Link href="/" className="flex items-center gap-3" aria-label="Chest AI home">
+            <Logo className="size-9 shrink-0" />
+            <span className="leading-none">
+              <span className="block text-base font-semibold tracking-tight">Chest<span className="text-accent">AI</span></span>
+              <span className="mt-1 hidden font-mono sm:block text-[10px] uppercase tracking-[0.14em] text-muted">Imaging review workbench</span>
             </span>
-            <div className="leading-tight">
-              <p className="text-[15px] font-semibold tracking-tight">Chest AI</p>
-              <p className="text-xs text-muted">Lung CT &amp; histology</p>
-            </div>
-          </div>
+          </Link>
           <div className="flex items-center gap-2">
             <BackendStatusPill />
             <ThemeToggle />
@@ -26,22 +36,22 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-10 sm:px-6 sm:pt-14">
-        <section aria-labelledby="hero" className="mb-10 max-w-3xl">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-warn/35 bg-warn-soft px-3 py-1 text-xs font-semibold text-warn">
-            <Icon name="alert" className="size-3.5" /> Research prototype, not a medical device
-          </p>
-          <h1 id="hero" className="font-display text-5xl leading-[1.05] sm:text-6xl">
-            A careful second look <span className="text-accent">at the chest.</span>
-          </h1>
-          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
-            Flags images for a human to review. It never diagnoses, and every result says how little it has been tested.
-          </p>
-          <ol className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
-            {STEPS.map((s, i) => (
-              <li key={s} className="flex items-center gap-2">
-                <span className="grid size-6 place-items-center rounded-full border border-line bg-surface text-xs font-semibold text-fg">{i + 1}</span>
-                {s}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-8 sm:px-6 sm:pt-10">
+        <section aria-labelledby="hero" className="mb-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-end">
+          <div>
+            <h1 id="hero" className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+              A second look at chest imaging, with the limits shown.
+            </h1>
+            <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-muted">
+              Lung CT malignancy flagging and histology classification for research. Each result carries its input check, its validation evidence and a human-review flag.
+            </p>
+          </div>
+          <ol className="grid grid-cols-1 divide-y divide-line rounded-lg border border-line bg-surface sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            {STEPS.map(([n, title, text]) => (
+              <li key={n} className="px-4 py-3">
+                <p className="font-mono text-[11px] text-accent">{n}</p>
+                <p className="mt-1 text-sm font-semibold">{title}</p>
+                <p className="mt-0.5 text-xs leading-snug text-muted">{text}</p>
               </li>
             ))}
           </ol>
@@ -50,7 +60,7 @@ export default function Home() {
         <Workspace />
       </main>
 
-      <footer className="border-t border-line/80">
+      <footer className="border-t border-line">
         <p className="mx-auto w-full max-w-6xl px-4 py-5 text-xs leading-relaxed text-muted sm:px-6">
           Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified
           clinician. Uploaded images are analysed in memory and are not stored.

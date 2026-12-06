@@ -29,6 +29,23 @@ export function Icon({ name, className = "size-5" }: { name: IconName; className
   );
 }
 
+/**
+ * The Chest AI mark: two lobes either side of a trachea, with the bronchi cut out as negative space, on a rounded tile.
+ * Colours come from the theme tokens, so it follows light and dark. The favicon (app/icon.svg) is the same drawing with fixed colours.
+ */
+export function Logo({ className = "size-9" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 32 32" className={className}>
+      <rect width="32" height="32" rx="7" fill="var(--accent)" />
+      <path d="M14 9.5C9.2 9.7 6 15 6 21.2 6 24 7.6 25.6 9.7 25.6c2.4 0 4.3-1.7 4.3-4.5Z" fill="var(--accent-fg)" />
+      <path d="M18 9.5c4.8.2 8 5.5 8 11.7 0 2.8-1.6 4.4-3.7 4.4-2.4 0-4.3-1.7-4.3-4.5Z" fill="var(--accent-fg)" />
+      <path d="M16 5v9.5" stroke="var(--accent-fg)" strokeWidth="2" strokeLinecap="round" />
+      <path d="M15.2 13.4c-2.2 1-3.6 3-4.2 6.4M12.4 16.8l-2.8.7M15.2 13.4" stroke="var(--accent)" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+      <path d="M16.8 13.4c2.2 1 3.6 3 4.2 6.4M19.6 16.8l2.8.7" stroke="var(--accent)" strokeWidth="1.3" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
 type Tone = "neutral" | "accent" | "warn" | "danger";
 const TONE: Record<Tone, string> = {
   neutral: "border-line bg-surface-2 text-muted",
@@ -39,7 +56,7 @@ const TONE: Record<Tone, string> = {
 
 export function Chip({ tone = "neutral", icon, children }: { tone?: Tone; icon?: IconName; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${TONE[tone]}`}>
+    <span className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${TONE[tone]}`}>
       {icon && <Icon name={icon} className="size-3.5" />}
       {children}
     </span>
@@ -47,7 +64,7 @@ export function Chip({ tone = "neutral", icon, children }: { tone?: Tone; icon?:
 }
 
 export function Eyebrow({ children }: { children: ReactNode }) {
-  return <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{children}</p>;
+  return <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{children}</p>;
 }
 
 /**
@@ -61,10 +78,10 @@ export function Gauge({ score, threshold, unreliable = false }: { score: number;
   return (
     <div role="img" aria-label={`Detector score ${score.toFixed(1)}, flag threshold ${threshold.toFixed(1)}: ${above ? "above" : "at or below"} the threshold`} className={unreliable ? "opacity-45" : ""}>
       <div className="gauge-track">
-        <span aria-hidden className="absolute inset-y-[-5px] left-1/2 w-px bg-fg/55" />
+        <span aria-hidden className="absolute inset-y-[-4px] left-1/2 w-px bg-fg/60" />
         <span
           aria-hidden
-          className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-surface shadow-md transition-[left] duration-700 ${above ? "bg-warn" : "bg-muted"}`}
+          className={`absolute top-1/2 h-5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-[2px] border border-surface transition-[left] duration-700 ${above ? "bg-warn" : "bg-fg"}`}
           style={{ left: `${pos}%` }}
         />
       </div>
@@ -80,7 +97,7 @@ export function Gauge({ score, threshold, unreliable = false }: { score: number;
 /** Collapsed by default: keeps the page short while every detail stays one click away. */
 export function Disclosure({ title, hint, children, defaultOpen = false, tone = "neutral" }: { title: ReactNode; hint?: ReactNode; children: ReactNode; defaultOpen?: boolean; tone?: Tone }) {
   return (
-    <details open={defaultOpen} className={`group rounded-xl border ${tone === "warn" ? "border-warn/35 bg-warn-soft" : "border-line bg-surface"}`}>
+    <details open={defaultOpen} className={`group rounded-md border ${tone === "warn" ? "border-warn/35 bg-warn-soft" : "border-line bg-surface"}`}>
       <summary className="flex cursor-pointer select-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium">
         <span className={`flex min-w-0 items-center gap-2 ${tone === "warn" ? "text-warn" : ""}`}>{title}</span>
         <span className="flex shrink-0 items-center gap-2 text-xs font-normal text-muted">
@@ -96,9 +113,9 @@ export function Disclosure({ title, hint, children, defaultOpen = false, tone = 
 export function Button({ children, onClick, disabled, variant = "ghost", icon, type = "button", className = "" }: {
   children: ReactNode; onClick?: () => void; disabled?: boolean; variant?: "primary" | "ghost"; icon?: IconName; type?: "button" | "submit"; className?: string;
 }) {
-  const base = "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45";
+  const base = "inline-flex items-center justify-center gap-2 rounded-md text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-45";
   const look = variant === "primary"
-    ? "bg-accent px-5 py-3 text-accent-fg shadow-[0_8px_20px_-10px_var(--accent)] hover:brightness-110 active:translate-y-px"
+    ? "bg-accent px-5 py-2.5 text-accent-fg hover:brightness-110 active:translate-y-px"
     : "border border-line bg-surface px-3.5 py-2 hover:bg-surface-2";
   return (
     <button type={type} onClick={onClick} disabled={disabled} className={`${base} ${look} ${className}`}>

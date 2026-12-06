@@ -64,7 +64,7 @@ export function Dropzone({ fileName, previewUrl, hint, problem, disabled, scanni
           <img src={previewUrl} alt="Preview of the selected image" className="max-h-72 w-auto max-w-full rounded-lg object-contain" />
         ) : (
           <>
-            <span aria-hidden className="grid size-14 place-items-center rounded-2xl border border-line bg-surface text-accent shadow-[var(--shadow)]">
+            <span aria-hidden className="grid size-14 place-items-center rounded-lg border border-line bg-surface text-accent shadow-[var(--shadow)]">
               <Icon name="upload" className="size-6" />
             </span>
             <div>

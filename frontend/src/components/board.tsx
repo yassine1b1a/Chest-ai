@@ -76,7 +76,7 @@ export function Board() {
     <div className="space-y-6">
       <section aria-labelledby="board-heading" className="card p-5 sm:p-6">
         <Eyebrow>Step 1</Eyebrow>
-        <h2 id="board-heading" className="mt-1 font-display text-3xl">Tumor board</h2>
+        <h2 id="board-heading" className="mt-1 font-display text-xl">Tumor board</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
           Add a CT image, a histology image, or both. Each agent reviews its own image, then the chair combines them with fixed rules. Disagreement is reported, never averaged away.
         </p>
@@ -92,7 +92,7 @@ export function Board() {
             </div>
           ))}
         </div>
-        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm transition ${review ? "border-accent bg-accent-soft" : "border-line hover:border-accent/50"}`}>
+        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-md border p-3.5 text-sm transition ${review ? "border-accent bg-accent-soft" : "border-line hover:border-accent/50"}`}>
           <input type="checkbox" checked={review} disabled={loading} onChange={(e) => setReview(e.target.checked)} className="mt-1 size-4 accent-[var(--accent)]" />
           <span>
             <span className="font-semibold">Add AI reviewers (text only)</span>
@@ -109,7 +109,7 @@ export function Board() {
           <div className="space-y-5 py-4">
             <div>
               <Eyebrow>Step 2</Eyebrow>
-              <h2 className="mt-1 font-display text-3xl">The consensus appears here</h2>
+              <h2 className="mt-1 font-display text-xl">The consensus appears here</h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">The chair&apos;s verdict, each agent&apos;s opinion, quality checks and a written report.</p>
             </div>
             <EvidenceBanner modalities={[]} />
@@ -119,16 +119,16 @@ export function Board() {
           <div role="status" aria-label="Board in session" className="space-y-4">
             <div className="skeleton h-3 w-40 rounded" />
             <div className="skeleton h-12 w-3/5 rounded-lg" />
-            <div className="skeleton h-16 w-full rounded-xl" />
-            <div className="grid gap-3 md:grid-cols-2"><div className="skeleton h-32 rounded-xl" /><div className="skeleton h-32 rounded-xl" /></div>
+            <div className="skeleton h-16 w-full rounded-md" />
+            <div className="grid gap-3 md:grid-cols-2"><div className="skeleton h-32 rounded-md" /><div className="skeleton h-32 rounded-md" /></div>
           </div>
         )}
         {phase.kind === "error" && (
-          <div role="alert" className="rise rounded-2xl border border-danger/40 bg-danger-soft p-5">
+          <div role="alert" className="rise rounded-lg border border-danger/40 bg-danger-soft p-5">
             <div className="flex items-start gap-3">
               <Icon name="alert" className="mt-0.5 size-6 shrink-0 text-danger" />
               <div>
-                <p className="font-display text-2xl text-danger">{ERROR_TITLES[phase.error.code]}</p>
+                <p className="font-display text-xl text-danger">{ERROR_TITLES[phase.error.code]}</p>
                 <p className="mt-2 text-sm leading-relaxed">{phase.error.message}</p>
                 {phase.error.requestId && <p className="mt-3 font-mono text-xs text-muted">Request ID: {phase.error.requestId}</p>}
               </div>
@@ -170,7 +170,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
             <Eyebrow>Consensus</Eyebrow>
             <Chip tone={k.agreement === "discordant" ? "warn" : "neutral"} icon="users">{AGREEMENT_TEXT[k.agreement]}</Chip>
           </div>
-          <h2 className={`mt-2 font-display text-4xl leading-tight sm:text-[2.6rem] ${indeterminate ? "text-warn" : ""}`}>{k.display_name}</h2>
+          <h2 className={`mt-2 font-display text-3xl leading-tight ${indeterminate ? "text-warn" : ""}`}>{k.display_name}</h2>
         </div>
         {k.confidence !== null && !usedModalities.includes("ct") && (
           <div className="text-right">
@@ -181,7 +181,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
       </header>
 
       {k.review_required ? (
-        <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm text-warn">
+        <div role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-4 text-sm text-warn">
           <p className="flex items-center gap-2 font-semibold"><Icon name="users" className="size-4" /> Human review required</p>
           <ul className="mt-2 list-disc space-y-0.5 pl-6">
             {k.review_reasons.map((r) => (
@@ -202,7 +202,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
       )}
 
       {ctNormal && (
-        <p role="alert" className="flex gap-2.5 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm font-semibold leading-relaxed text-warn">
+        <p role="alert" className="flex gap-2.5 rounded-lg border border-warn/40 bg-warn-soft p-4 text-sm font-semibold leading-relaxed text-warn">
           <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
           <span>{CT_NORMAL_CAUTION}</span>
         </p>
@@ -272,7 +272,7 @@ const REVIEW_STATUS_TEXT = {
 function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]> }) {
   const asked = r.status !== "not_configured";
   return (
-    <section aria-label="AI reviewers" className="rounded-2xl border border-dashed border-line p-4 text-sm">
+    <section aria-label="AI reviewers" className="rounded-lg border border-dashed border-line p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">AI reviewers</h3>
         <Chip>text only · cannot change the result</Chip>
@@ -316,21 +316,21 @@ function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]
 function AgentCard({ opinion: o }: { opinion: AgentOpinion }) {
   const rejected = o.status === "rejected" && o.rejection;
   return (
-    <section aria-label={AGENT_TITLE[o.agent]} className={`rounded-2xl border p-4 text-sm ${rejected ? "border-danger/40 bg-danger-soft" : "border-line bg-surface-2/50"}`}>
+    <section aria-label={AGENT_TITLE[o.agent]} className={`rounded-lg border p-4 text-sm ${rejected ? "border-danger/40 bg-danger-soft" : "border-line bg-surface-2/50"}`}>
       <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
         <Icon name={AGENT_ICON[o.modality]} className="size-4 text-accent" />
         {AGENT_TITLE[o.agent]} · {MODALITY_INFO[o.modality].name}
       </p>
       {rejected && o.rejection ? (
         <div className="mt-3">
-          <p className="font-display text-2xl text-danger">Image not usable</p>
+          <p className="font-display text-xl text-danger">Image not usable</p>
           <p className="mt-1 leading-relaxed text-muted">{o.rejection.message}</p>
         </div>
       ) : o.analysis ? (
         <div className="mt-3 space-y-3">
           {o.analysis.detector ? (
             <div>
-              <p className="font-display text-2xl leading-tight">{o.analysis.prediction.display_name}</p>
+              <p className="font-display text-xl leading-tight">{o.analysis.prediction.display_name}</p>
               <p className="mt-0.5 font-mono tabular-nums text-muted">{signed(o.analysis.detector.score)} <span className="text-xs">vs {o.analysis.detector.threshold}</span></p>
               <div className="mt-3"><Gauge score={o.analysis.detector.score} threshold={o.analysis.detector.threshold} /></div>
               <p className="mt-2 text-xs text-muted">{DETECTOR_NOT_PROBABILITY}</p>
@@ -339,7 +339,7 @@ function AgentCard({ opinion: o }: { opinion: AgentOpinion }) {
           ) : (
             <>
               <div className="flex items-baseline justify-between gap-2">
-                <p className="font-display text-2xl leading-tight">{o.analysis.prediction.display_name}</p>
+                <p className="font-display text-xl leading-tight">{o.analysis.prediction.display_name}</p>
                 <p className="font-mono tabular-nums text-muted">{pct(o.analysis.prediction.confidence)}</p>
               </div>
               <ul className="space-y-1.5">

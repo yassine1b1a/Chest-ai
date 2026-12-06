@@ -15,7 +15,7 @@ export function EvidenceBanner({ modalities }: { modalities: readonly Modality[]
         title={
           <>
             <Icon name="shield" className="size-4 shrink-0" />
-            <span className="truncate">{v === "histology" ? "Not validated outside its own dataset" : "Limited evidence: not validated for clinical use"}</span>
+            <span className="leading-snug">{v === "histology" ? "Not validated outside its own dataset" : "Limited evidence: not validated for clinical use"}</span>
           </>
         }
         hint="the numbers"
@@ -32,7 +32,7 @@ export function EvidenceBanner({ modalities }: { modalities: readonly Modality[]
 /** Replaces the green success box: neutral wording, no reassurance. */
 export function NeutralNote({ children }: { children: React.ReactNode }) {
   return (
-    <p className="flex gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-3 text-sm leading-relaxed">
+    <p className="flex gap-2.5 rounded-md border border-line bg-surface px-3.5 py-3 text-sm leading-relaxed">
       <Icon name="info" className="mt-0.5 size-4 shrink-0 text-muted" />
       <span>{children}</span>
     </p>

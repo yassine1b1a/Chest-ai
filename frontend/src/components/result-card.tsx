@@ -39,11 +39,11 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
           <Eyebrow>{MODALITY_INFO[data.modality].name} · {det ? "detector result" : "most likely class"}</Eyebrow>
           {unreliable ? <Chip tone="danger" icon="alert">Unreliable output</Chip> : flagged ? <Chip tone="warn" icon="flag">Flagged</Chip> : <Chip icon="info">Not flagged</Chip>}
         </div>
-        <h2 className={`mt-2 font-display text-4xl leading-tight sm:text-[2.6rem] ${unreliable ? "text-muted line-through decoration-danger/60" : ""}`}>{p.display_name}</h2>
+        <h2 className={`mt-2 font-display text-3xl leading-tight ${unreliable ? "text-muted line-through decoration-danger/60" : ""}`}>{p.display_name}</h2>
       </header>
 
       {det ? (
-        <section aria-label="Detector score" className="rounded-2xl border border-line bg-surface-2/60 p-4">
+        <section aria-label="Detector score" className="rounded-lg border border-line bg-surface-2/60 p-4">
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <p className={`font-mono text-2xl font-semibold tabular-nums ${unreliable ? "text-muted line-through" : ""}`}>{signed(det.score)}</p>
             <p className="text-xs text-muted">{unreliable ? "not meaningful for this image" : DETECTOR_NOT_PROBABILITY}</p>
@@ -51,7 +51,7 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
           <Gauge score={det.score} threshold={det.threshold} unreliable={unreliable} />
         </section>
       ) : (
-        <section aria-label="Class probabilities" className="rounded-2xl border border-line bg-surface-2/60 p-4">
+        <section aria-label="Class probabilities" className="rounded-lg border border-line bg-surface-2/60 p-4">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <p className={`font-mono text-3xl font-semibold tabular-nums ${unreliable ? "text-muted line-through" : ""}`}>{pct(p.confidence)}</p>
             <p className="text-xs text-muted">{unreliable ? "not meaningful for this image" : model.calibrated ? "calibrated confidence" : "uncalibrated confidence"}</p>
@@ -83,7 +83,7 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
       {data.subtype !== null && <SubtypeHint subtype={data.subtype} />}
 
       {data.review_recommended ? (
-        <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm text-warn">
+        <div role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-4 text-sm text-warn">
           <p className="flex items-center gap-2 font-semibold"><Icon name="users" className="size-4" /> Human review recommended</p>
           <ul className="mt-2 list-disc space-y-0.5 pl-6">
             {data.review_reasons.map((r) => (
@@ -98,7 +98,7 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
       )}
 
       {needsNormalCaution(data.modality, p.label) && (
-        <p role="alert" className="flex gap-2.5 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm font-semibold leading-relaxed text-warn">
+        <p role="alert" className="flex gap-2.5 rounded-lg border border-warn/40 bg-warn-soft p-4 text-sm font-semibold leading-relaxed text-warn">
           <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
           <span>{CT_NORMAL_CAUTION}</span>
         </p>

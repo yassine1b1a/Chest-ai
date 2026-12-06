@@ -169,7 +169,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
         </div>
       ) : usedModalities.includes("ct") ? (
         <NeutralNote>
-          No review flag was raised, but the CT detector has been tested on only one outside hospital and its score is not a probability, so agreement is not confirmation. A clinician must review every case.
+          No review flag was raised, but the CT detector has been tested on only two outside sources, with weak results on one, and its score is not a probability, so agreement is not confirmation. A clinician must review every case.
         </NeutralNote>
       ) : (
         <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">

@@ -66,7 +66,7 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
           </ul>
         </div>
       ) : data.modality === "ct" ? (
-        <NeutralNote>No review flag was raised, but a detector score is not a measure of correctness, and this model has been tested on only one outside hospital. A clinician must review every result.</NeutralNote>
+        <NeutralNote>No review flag was raised, but a detector score is not a measure of correctness, and this model has been tested on only two outside sources, with weak results on one. A clinician must review every result.</NeutralNote>
       ) : (
         <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
           Confidence and class separation are above the review thresholds. A clinician should still review every result.

@@ -61,7 +61,7 @@ def quality_review(opinions: list[AgentOpinion]) -> QualityReview:
         if weak:
             certainty = "Low confidence or two close classes."
         elif o.modality == "ct":
-            certainty = "A strong score does not show the detector is right on another hospital's scans: it was checked on one outside hospital only."
+            certainty = "A strong score does not show the detector is right on another hospital's scans: it was checked on two outside sources only, and caught as few as 7% of tumor slices on one."
         else:
             certainty = "Confidence and class separation are above the review thresholds."
         checks.append(QualityCheck(name=f"{o.agent}: certainty", status="warn" if weak or o.modality == "ct" else "pass", detail=certainty))

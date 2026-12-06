@@ -16,10 +16,13 @@ def test_helper_strings_fit_schema_and_state_numbers():
             assert _ok(line)
     d = ev.external_validation_detail("ct")
     assert "91%" in d and "76%" in d and "0.93" in d and "300" in d and "IQ-OTH/NCCD" in d and "2026-11" in d
+    assert "Lung-PET-CT-Dx" in d and "598" in d and "25" in d and "7% to 92%" in d and "2026-12" in d       # the second outside source, stated as a range
     assert ev.CT_EXTERNAL_N_CASES == 110 and not hasattr(ev, "CT_INTERNAL_MACRO_F1")
     assert "no outside validation" in ev.external_validation_detail("histology")
     assert "not reassurance" in ev.ct_normal_caution() and "9%" in ev.ct_normal_caution()   # misses 1 - sensitivity of malignant slices
-    assert "1 in 4" in ev.ct_external_detail()   # specificity 0.76 -> roughly a quarter of normal slices flagged
+    assert "1 in 4" in ev.ct_external_detail() or "Two outside sources" in ev.ct_external_detail()
+    assert "up to 93%" in ev.ct_normal_caution() and "image window" in ev.ct_normal_caution()   # 1 - the lowest second-source sensitivity (7%)
+    assert "24" in ev.ct_subtype_short() and "no better than always guessing" in ev.ct_subtype_short()
 
 
 def test_quality_review_builds_valid_checks_per_modality():

@@ -12,7 +12,19 @@ CT_EXTERNAL_SENSITIVITY = 0.91       # share of malignant slices flagged (measur
 CT_EXTERNAL_SPECIFICITY = 0.76       # share of normal slices cleared (measured 0.760)
 CT_EXTERNAL_AUC = 0.93               # measured 0.929; optimistic 95% CI 0.90-0.96; 0.50 = chance
 EVIDENCE_DATE = "2026-11"
-# CT subtype hint: only checked INSIDE the Kaggle dataset. Set from training/dino_subtype.ipynb (group-aware cross-validation); None = not measured yet.
+# Second outside source (2026-12): Lung-PET-CT-Dx DICOM scans (TCIA, CC BY 4.0), tumor-bearing slices only (every slice has a tumor box), so this measures
+# sensitivity per slice and nothing about normal slices. Each slice was windowed two ways chosen by us (lung, mediastinal); whole slices, no crop.
+# Measured on the provisional pipeline: lung window 45% (adenocarcinoma), 58% (squamous), 92% (large cell); mediastinal window 7%, 9%, 36%.
+CT_SECOND_DATASET = "Lung-PET-CT-Dx"
+CT_SECOND_DATE = "2026-12"
+CT_SECOND_N_SLICES = 598
+CT_SECOND_N_PATIENTS = 25
+CT_SECOND_SENS_LOW = 0.07            # lowest per-class, per-window share of tumor slices flagged
+CT_SECOND_SENS_HIGH = 0.92           # highest (large cell, lung window; only 5 patients)
+# CT subtype hint: set from the outside test on the same 25 patients (adenocarcinoma 10, squamous 10, large cell 5): it named adenocarcinoma for 24 of 25 patients,
+# macro recall 35.7% vs 33.3% for always guessing adenocarcinoma. In-dataset (Kaggle) macro-F1 from training/dino_subtype.ipynb; None = not measured yet.
+CT_SUBTYPE_OUTSIDE_PATIENTS = 25
+CT_SUBTYPE_OUTSIDE_ADENO_PATIENTS = 24
 CT_SUBTYPE_INDATASET_MACRO_F1: float | None = None
 
 # --- Histology -------------------------------------------------------------------------------------------------------------------
@@ -24,28 +36,32 @@ def _p(x: float) -> str:
     return f"{x * 100:.0f}%"
 
 
+def _second_range() -> str:
+    return f"{_p(CT_SECOND_SENS_LOW)} to {_p(CT_SECOND_SENS_HIGH)}"
+
+
 def ct_external_short() -> str:
-    return (f"Outside-hospital test ({CT_EXTERNAL_DATASET}, {CT_EXTERNAL_N_SLICES} slices, {EVIDENCE_DATE}): the CT detector flagged "
-            f"{_p(CT_EXTERNAL_SENSITIVITY)} of malignant slices and cleared {_p(CT_EXTERNAL_SPECIFICITY)} of normal ones (AUC {CT_EXTERNAL_AUC:.2f}); one hospital only.")
+    return (f"Outside tests: on {CT_EXTERNAL_DATASET} ({CT_EXTERNAL_N_SLICES} slices, {EVIDENCE_DATE}) the CT detector flagged {_p(CT_EXTERNAL_SENSITIVITY)} of malignant "
+            f"slices and cleared {_p(CT_EXTERNAL_SPECIFICITY)} of normal ones (AUC {CT_EXTERNAL_AUC:.2f}); on {CT_SECOND_N_SLICES} tumor slices from {CT_SECOND_N_PATIENTS} "
+            f"{CT_SECOND_DATASET} patients ({CT_SECOND_DATE}) it flagged only {_second_range()}, by tumor type and image window.")
 
 
 def ct_external_detail() -> str:
     return (f"CT detector: {_p(CT_EXTERNAL_SENSITIVITY)} sensitivity, {_p(CT_EXTERNAL_SPECIFICITY)} specificity, AUC {CT_EXTERNAL_AUC:.2f} on {CT_EXTERNAL_N_SLICES} "
-            f"{CT_EXTERNAL_DATASET} slices from another hospital ({EVIDENCE_DATE}), trained on Kaggle only. One outside source (about {CT_EXTERNAL_N_CASES} cases): "
-            f"roughly 1 in 4 normal slices is flagged. Research use only.")
+            f"{CT_EXTERNAL_DATASET} slices ({EVIDENCE_DATE}), trained on Kaggle only. On {CT_SECOND_N_SLICES} tumor slices from {CT_SECOND_N_PATIENTS} {CT_SECOND_DATASET} "
+            f"patients ({CT_SECOND_DATE}) it flagged {_second_range()}, by tumor type and image window. Two outside sources, small samples. Research use only.")
 
 
 def ct_subtype_short() -> str:
-    return ("CT subtype hint (adenocarcinoma / large cell / squamous): checked only inside the Kaggle dataset, never on another hospital. "
-            "In a small local test it mostly guessed adenocarcinoma on slices unlike its training data. A hint, not a diagnosis; histology gives the type.")
+    return (f"CT subtype hint (adenocarcinoma / large cell / squamous): in an outside test on {CT_SUBTYPE_OUTSIDE_PATIENTS} patients it named adenocarcinoma for "
+            f"{CT_SUBTYPE_OUTSIDE_ADENO_PATIENTS} and did no better than always guessing it. Not validated; a hint, never a diagnosis; histology gives the type.")
 
 
 def ct_subtype_detail() -> str:
-    # Measured on the provisional head (261 local slices, near-copies grouped by embedding similarity): large cell recall ~78% when held-out slices had
-    # close look-alikes in training (similarity >= 0.95) but ~6% when they did not (>= 0.90 grouping): it defaulted to the biggest class, adenocarcinoma.
+    # Outside test (see the constants above): macro recall 35.7% vs 33.3% for always guessing adenocarcinoma.
     measured = "" if CT_SUBTYPE_INDATASET_MACRO_F1 is None else f" (macro-F1 {CT_SUBTYPE_INDATASET_MACRO_F1:.2f}, optimistic)"
-    return (f"CT subtype hint, checked only inside the Kaggle dataset{measured}. In a small local test it caught large cell slices ~80% of the time with "
-            "look-alikes in training but under 10% without (it defaulted to adenocarcinoma). Accuracy elsewhere unknown; histology gives the type.")
+    return (f"CT subtype hint, checked inside the Kaggle dataset{measured}. On {CT_SUBTYPE_OUTSIDE_PATIENTS} patients from another hospital it said adenocarcinoma "
+            f"for {CT_SUBTYPE_OUTSIDE_ADENO_PATIENTS} and scored 36% macro recall, near the 33% of always guessing it. Not validated; histology gives the type.")
 
 
 def histology_detail() -> str:
@@ -54,8 +70,8 @@ def histology_detail() -> str:
 
 
 def ct_normal_caution() -> str:
-    return (f"No malignancy flagged is not reassurance: on the outside-hospital test the detector missed {_p(1 - CT_EXTERNAL_SENSITIVITY)} of malignant slices, "
-            "and that was one hospital only.")
+    return (f"No malignancy flagged is not reassurance: the detector missed {_p(1 - CT_EXTERNAL_SENSITIVITY)} of malignant slices at one outside hospital "
+            f"and up to {_p(1 - CT_SECOND_SENS_LOW)} of tumor slices on another source, depending on image window.")
 
 
 def external_validation_detail(modality: str) -> str:

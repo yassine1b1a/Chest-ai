@@ -20,24 +20,25 @@ describe("evidence banner logic", () => {
 
   it("mirrors the backend wording and numbers verbatim", () => {
     expect(CT_EVIDENCE_TEXT).toBe(
-      "Outside-hospital test (IQ-OTH/NCCD, 300 slices, 2026-11): the CT detector flagged 91% of malignant slices and cleared 76% of normal ones (AUC 0.93); one hospital only.",
+      "Outside tests: on IQ-OTH/NCCD (300 slices, 2026-11) the CT detector flagged 91% of malignant slices and cleared 76% of normal ones (AUC 0.93); on 598 tumor slices from 25 Lung-PET-CT-Dx patients (2026-12) it flagged only 7% to 92%, by tumor type and image window.",
     );
-    expect(CT_EVIDENCE_DETAIL).toContain("about 110 cases");
+    expect(CT_EVIDENCE_DETAIL).toContain("Two outside sources, small samples");
+    expect(CT_EVIDENCE_DETAIL.length).toBeLessThanOrEqual(300);
     expect(CT_NORMAL_CAUTION).toBe(
-      "No malignancy flagged is not reassurance: on the outside-hospital test the detector missed 9% of malignant slices, and that was one hospital only.",
+      "No malignancy flagged is not reassurance: the detector missed 9% of malignant slices at one outside hospital and up to 93% of tumor slices on another source, depending on image window.",
     );
     expect(HISTOLOGY_EVIDENCE_TEXT).toContain("no outside validation");
   });
 
   it("mirrors the backend subtype wording; macro-F1 appears only when measured", () => {
     expect(CT_SUBTYPE_SHORT).toBe(
-      "CT subtype hint (adenocarcinoma / large cell / squamous): checked only inside the Kaggle dataset, never on another hospital. In a small local test it mostly guessed adenocarcinoma on slices unlike its training data. A hint, not a diagnosis; histology gives the type.",
+      "CT subtype hint (adenocarcinoma / large cell / squamous): in an outside test on 25 patients it named adenocarcinoma for 24 and did no better than always guessing it. Not validated; a hint, never a diagnosis; histology gives the type.",
     );
     expect(CT_SUBTYPE_DETAIL).toBe(
-      "CT subtype hint, checked only inside the Kaggle dataset. In a small local test it caught large cell slices ~80% of the time with look-alikes in training but under 10% without (it defaulted to adenocarcinoma). Accuracy elsewhere unknown; histology gives the type.",
+      "CT subtype hint, checked inside the Kaggle dataset. On 25 patients from another hospital it said adenocarcinoma for 24 and scored 36% macro recall, near the 33% of always guessing it. Not validated; histology gives the type.",
     );
     expect(CT_SUBTYPE_DETAIL).not.toMatch(/F1/);
-    expect(ctSubtypeDetail(0.8123)).toContain("checked only inside the Kaggle dataset (macro-F1 0.81, optimistic). In a small local test");
+    expect(ctSubtypeDetail(0.8123)).toContain("checked inside the Kaggle dataset (macro-F1 0.81, optimistic). On 25 patients");
     expect(CT_SUBTYPE_SHORT.length).toBeLessThanOrEqual(300);
     expect(CT_SUBTYPE_DETAIL.length).toBeLessThanOrEqual(300);
     expect(ctSubtypeDetail(0.8123).length).toBeLessThanOrEqual(300); // the backend schema limit: the text must still fit once a macro-F1 is measured

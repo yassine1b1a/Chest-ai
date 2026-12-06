@@ -4,7 +4,7 @@
 Browser ──(site password)──► Vercel: Next.js ──(X-API-Key + HF token, server-side)──► Hugging Face PRIVATE Space: FastAPI + models
 ```
 Nothing is public: the site asks for a password, the backend Space is private and also demands an API key. Neither secret reaches the browser.
-**Do not make this public yet.** The CT detector is a research prototype: on an outside hospital's data (IQ-OTH/NCCD, 300 slices, ~110 cases; trained on Kaggle only) it reached sensitivity 0.91, specificity 0.76, AUC 0.93. That is ONE outside hospital, and it is not validated for clinical use.
+**Do not make this public yet.** The CT detector is a research prototype: on an outside hospital's data (IQ-OTH/NCCD, 300 slices, ~110 cases; trained on Kaggle only) it reached sensitivity 0.91, specificity 0.76, AUC 0.93. On a second outside source (Lung-PET-CT-Dx DICOM scans, 25 patients, tumor slices only, 2026-12) it flagged only 7% to 92% of tumor slices, depending on tumor type and image window, so the figures are source- and window-dependent. It is not validated for clinical use.
 
 ## 0. Generate three secrets (keep them in a password manager)
 ```powershell
@@ -28,7 +28,7 @@ New-Secret   # -> SITE_PASSWORD
    | `input_limits.json` | texture-check limits (blank/smooth image rejection) |
    | `model_hist.pt`, `labels_hist.json`, `ood_hist.npz` | histology classifier, metadata, guard |
 
-   **About the subtype head.** The CT stage that is validated is the malignant-vs-normal detector (one outside hospital, see above). The subtype head sits behind it and only runs on images the detector flags as malignant. It has been checked only inside the Kaggle dataset, because no outside data with subtype labels exists; its accuracy on other scans is unknown, so it is a hint, never a diagnosis. If the json says `provisional: true` (trained on a small local sample, no validation), do not deploy it beyond local testing: replace it with the export of `training/dino_subtype.ipynb` first, or leave both files out of `models\` so the Space has no subtype hint.
+   **About the subtype head.** The CT stage that is validated is the malignant-vs-normal detector (two small outside sources, see above). The subtype head sits behind it and only runs on images the detector flags as malignant. It scored well inside the Kaggle dataset but failed an outside test (2026-12, Lung-PET-CT-Dx, 25 patients: adenocarcinoma 10, squamous 10, large cell 5): it named adenocarcinoma for 24 of 25 patients (macro recall 35.7% vs 33.3% for always guessing adenocarcinoma). It is therefore NOT shipped: build the Space with `deployuild-space.ps1 -NoSubtype`. Histology is the only source of the tumor type.
 
    Not shipped any more: `model_ct.pt`, `labels_ct.json`, `ood_ct.npz` (the old 4-class CT model). `models\README.md` says where each file comes from.
    `.safetensors` is an LFS rule in `deploy/space/.gitattributes` (the 330 MB file must go through git-lfs).

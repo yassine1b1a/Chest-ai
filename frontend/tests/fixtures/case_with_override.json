@@ -148,7 +148,7 @@
       {
         "name": "radiology: certainty",
         "status": "warn",
-        "detail": "A strong score does not show the detector is right on another hospital's scans: it was checked on one outside hospital only."
+        "detail": "A strong score does not show the detector is right on another hospital's scans: it was checked on two outside sources only, and caught as few as 7% of tumor slices on one."
       },
       {
         "name": "pathology: input check",

@@ -12,6 +12,15 @@ export const EVIDENCE = {
     specificity: 0.76, // share of normal slices cleared (measured 0.760)
     auc: 0.93, // measured 0.929; optimistic 95% CI 0.90-0.96; 0.50 = chance
     subtypeInDatasetMacroF1: null as number | null, // null = not measured yet: no number appears in the text
+    // Second outside source (2026-12): tumor-bearing slices only, windowed two ways chosen by us. Range = per tumor type and window.
+    secondDataset: "Lung-PET-CT-Dx",
+    secondDate: "2026-12",
+    secondSlices: 598,
+    secondPatients: 25,
+    secondSensLow: 0.07,
+    secondSensHigh: 0.92,
+    subtypeOutsidePatients: 25,
+    subtypeOutsideAdenoPatients: 24,
   },
   histology: { dataset: "LC25000", externallyValidated: false },
 } as const;
@@ -19,28 +28,31 @@ export const EVIDENCE = {
 const p0 = (x: number) => `${Math.round(x * 100)}%`;
 const e = EVIDENCE.ct;
 
-/** Short outside-hospital summary (backend ct_external_short). */
+const range = `${p0(e.secondSensLow)} to ${p0(e.secondSensHigh)}`;
+
+/** Short outside-test summary (backend ct_external_short). */
 export const CT_EVIDENCE_TEXT =
-  `Outside-hospital test (${e.externalDataset}, ${e.externalSlices} slices, ${EVIDENCE.date}): the CT detector flagged ` +
-  `${p0(e.sensitivity)} of malignant slices and cleared ${p0(e.specificity)} of normal ones (AUC ${e.auc.toFixed(2)}); one hospital only.`;
+  `Outside tests: on ${e.externalDataset} (${e.externalSlices} slices, ${EVIDENCE.date}) the CT detector flagged ${p0(e.sensitivity)} of malignant ` +
+  `slices and cleared ${p0(e.specificity)} of normal ones (AUC ${e.auc.toFixed(2)}); on ${e.secondSlices} tumor slices from ${e.secondPatients} ` +
+  `${e.secondDataset} patients (${e.secondDate}) it flagged only ${range}, by tumor type and image window.`;
 
 /** Longer version (backend ct_external_detail). */
 export const CT_EVIDENCE_DETAIL =
   `CT detector: ${p0(e.sensitivity)} sensitivity, ${p0(e.specificity)} specificity, AUC ${e.auc.toFixed(2)} on ${e.externalSlices} ` +
-  `${e.externalDataset} slices from another hospital (${EVIDENCE.date}), trained on Kaggle only. One outside source (about ${e.externalCases} cases): ` +
-  `roughly 1 in 4 normal slices is flagged. Research use only.`;
+  `${e.externalDataset} slices (${EVIDENCE.date}), trained on Kaggle only. On ${e.secondSlices} tumor slices from ${e.secondPatients} ${e.secondDataset} ` +
+  `patients (${e.secondDate}) it flagged ${range}, by tumor type and image window. Two outside sources, small samples. Research use only.`;
 
 /** Backend ct_subtype_short. */
 export const CT_SUBTYPE_SHORT =
-  "CT subtype hint (adenocarcinoma / large cell / squamous): checked only inside the Kaggle dataset, never on another hospital. " +
-  "In a small local test it mostly guessed adenocarcinoma on slices unlike its training data. A hint, not a diagnosis; histology gives the type.";
+  `CT subtype hint (adenocarcinoma / large cell / squamous): in an outside test on ${e.subtypeOutsidePatients} patients it named adenocarcinoma for ` +
+  `${e.subtypeOutsideAdenoPatients} and did no better than always guessing it. Not validated; a hint, never a diagnosis; histology gives the type.`;
 
 /** Backend ct_subtype_detail (macro-F1 is mentioned only when measured). */
 export function ctSubtypeDetail(macroF1: number | null = e.subtypeInDatasetMacroF1): string {
   const measured = macroF1 === null ? "" : ` (macro-F1 ${macroF1.toFixed(2)}, optimistic)`;
   return (
-    `CT subtype hint, checked only inside the Kaggle dataset${measured}. In a small local test it caught large cell slices ~80% of the time with ` +
-    "look-alikes in training but under 10% without (it defaulted to adenocarcinoma). Accuracy elsewhere unknown; histology gives the type."
+    `CT subtype hint, checked inside the Kaggle dataset${measured}. On ${e.subtypeOutsidePatients} patients from another hospital it said adenocarcinoma ` +
+    `for ${e.subtypeOutsideAdenoPatients} and scored 36% macro recall, near the 33% of always guessing it. Not validated; histology gives the type.`
   );
 }
 export const CT_SUBTYPE_DETAIL = ctSubtypeDetail();
@@ -52,8 +64,8 @@ export const HISTOLOGY_EVIDENCE_TEXT =
 
 /** Backend ct_normal_caution. */
 export const CT_NORMAL_CAUTION =
-  `No malignancy flagged is not reassurance: on the outside-hospital test the detector missed ${p0(1 - e.sensitivity)} of malignant slices, ` +
-  `and that was one hospital only.`;
+  `No malignancy flagged is not reassurance: the detector missed ${p0(1 - e.sensitivity)} of malignant slices at one outside hospital ` +
+  `and up to ${p0(1 - e.secondSensLow)} of tumor slices on another source, depending on image window.`;
 
 export type BannerVariant = "ct" | "histology" | "both";
 

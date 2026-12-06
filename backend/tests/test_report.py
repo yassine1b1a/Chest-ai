@@ -49,7 +49,7 @@ def test_template_report_is_valid_and_states_the_classifier_result(normal_resp):
     assert rep.source == "template" and "not flagged for malignancy" in rep.summary and "not a diagnosis" in rep.summary
     assert "not a calibrated probability" in rep.summary and "%" not in rep.summary   # the CT score is never shown as a percentage
     assert not any("%" in o for o in rep.observations if "not reassurance" not in o)   # only the evidence caution quotes a (measured) percentage
-    assert any("not reassurance" in o for o in rep.observations) and "93%" not in " ".join(rep.observations)
+    assert any("not reassurance" in o for o in rep.observations) and "93%" not in " ".join(rep.observations).replace("up to 93% of tumor slices", "")   # the model's own 93% confidence is never shown (the evidence caution's "up to 93%" is a different number)
     assert any("radiologist" in s for s in rep.next_steps)
 
 

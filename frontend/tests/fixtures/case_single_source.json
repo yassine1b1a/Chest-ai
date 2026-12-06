@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.7",
+  "schema_version": "1.8",
   "request_id": "d3dc3f987a5a4db5b17762ccc458bd5f",
   "opinions": [
     {
@@ -7,7 +7,7 @@
       "modality": "ct",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.7",
+        "schema_version": "1.8",
         "request_id": "d3dc3f987a5a4db5b17762ccc458bd5f",
         "modality": "ct",
         "model": {
@@ -30,7 +30,10 @@
         "input_check": {
           "status": "in_distribution",
           "score": 0.0442,
-          "threshold": 0.2922
+          "threshold": 0.2922,
+          "window": "unchecked",
+          "window_probability": null,
+          "window_threshold": null
         },
         "prediction": {
           "label": "malignant",

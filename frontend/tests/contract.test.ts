@@ -10,6 +10,7 @@ import health from "./fixtures/health.json";
 import inDist from "./fixtures/predict_in_distribution.json";
 import oodOverride from "./fixtures/predict_ood_override.json";
 import errOod from "./fixtures/error_out_of_distribution.json";
+import errWindow from "./fixtures/error_unsuitable_window.json";
 
 // The fixtures are real responses captured from the Python backend (see backend tests), so these tests
 // fail whenever the two contracts drift apart.
@@ -66,6 +67,21 @@ describe("backend contract", () => {
     expect(PredictionResponseSchema.safeParse(bad).success).toBe(false);
     expect(PredictionResponseSchema.safeParse({ ...clone(ct), input_check: { status: "unchecked", score: 1, threshold: 2 } }).success).toBe(false);
     expect(PredictionResponseSchema.safeParse({ ...clone(ct), input_check: undefined }).success).toBe(false);
+  });
+  it("accepts the CT window verdict and the window refusal, and rejects a verdict that contradicts itself", () => {
+    const p = PredictionResponseSchema.parse(ct);
+    expect(p.input_check.window).toBe("lung");
+    expect(PredictionResponseSchema.parse(hist).input_check.window).toBe("unchecked"); // histology has no window concept
+    expect(ErrorResponseSchema.parse(errWindow).error.code).toBe("unsuitable_window");
+    const withCheck = (base: object, patch: object) => ({ ...clone(base), input_check: { ...(base as { input_check: object }).input_check, ...patch } });
+    // 0.02 < 0.5 but the verdict still says "lung"
+    expect(PredictionResponseSchema.safeParse(withCheck(ct, { window_probability: 0.02 })).success).toBe(false);
+    expect(PredictionResponseSchema.safeParse(withCheck(ct, { window_threshold: null })).success).toBe(false);
+    // an unchecked window must not carry a probability
+    expect(PredictionResponseSchema.safeParse(withCheck(hist, { window_probability: 0.9 })).success).toBe(false);
+    // the explicit-override result
+    const flagged = { ...withCheck(ct, { window: "not_lung", window_probability: 0.02 }), review_recommended: true, review_reasons: ["unsuitable_window"] };
+    expect(PredictionResponseSchema.safeParse(flagged).success).toBe(true);
   });
   it("rejects unknown error codes", () => {
     expect(ErrorResponseSchema.safeParse({ ...clone(errInvalid), error: { code: "nope", message: "x" } }).success).toBe(false);
@@ -172,7 +188,7 @@ describe("CT subtype hint (schema 1.6)", () => {
 describe("CT detector block (schema 1.5+)", () => {
   it("is present for CT and null for histology", () => {
     const c = PredictionResponseSchema.parse(ct);
-    expect(c.schema_version).toBe("1.7");
+    expect(c.schema_version).toBe("1.8");
     expect(c.detector).toMatchObject({ kind: "linear_score", threshold: 0 });
     expect(c.model.calibrated).toBe(false);
     expect(PredictionResponseSchema.parse(hist).detector).toBeNull();

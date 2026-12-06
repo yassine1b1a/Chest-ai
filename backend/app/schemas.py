@@ -8,15 +8,15 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-SCHEMA_VERSION = "1.7"  # 1.7: optional text-only LLM `review` of a tumor-board case (auditor / skeptic / chair); 1.6: optional CT `subtype` hint (3 cancer types, not validated outside its dataset); 1.1: input_check (OOD guard); 1.2: no_image_detail; 1.3: /v1/report + Report; 1.4: /v1/case (tumor board) + no_usable_input; 1.5: CT = malignant-vs-normal detector (label "malignant", `detector` block)
+SCHEMA_VERSION = "1.8"  # 1.8: CT `input_check.window` (lung-window probe) + error/review code `unsuitable_window`; 1.7: optional text-only LLM `review` of a tumor-board case (auditor / skeptic / chair); 1.6: optional CT `subtype` hint (3 cancer types, not validated outside its dataset); 1.1: input_check (OOD guard); 1.2: no_image_detail; 1.3: /v1/report + Report; 1.4: /v1/case (tumor board) + no_usable_input; 1.5: CT = malignant-vs-normal detector (label "malignant", `detector` block)
 
 Modality = Literal["ct", "histology"]
 CanonicalLabel = Literal["adenocarcinoma", "large_cell_carcinoma", "malignant", "normal", "squamous_cell_carcinoma"]  # "malignant" = the CT detector's positive class
 ErrorCode = Literal[
     "invalid_request", "empty_file", "file_too_large", "unsupported_media_type", "invalid_image",
-    "image_too_small", "image_too_large", "no_image_detail", "no_usable_input", "out_of_distribution", "model_unavailable", "http_error", "internal_error",
+    "image_too_small", "image_too_large", "no_image_detail", "no_usable_input", "out_of_distribution", "unsuitable_window", "model_unavailable", "http_error", "internal_error",
 ]
-ReviewReason = Literal["low_confidence", "ambiguous_top_two", "out_of_distribution"]
+ReviewReason = Literal["low_confidence", "ambiguous_top_two", "out_of_distribution", "unsuitable_window"]
 WarningCode = Literal["uncalibrated_model", "ood_guard_unavailable"]
 
 DISCLAIMER = (
@@ -80,6 +80,11 @@ class InputCheck(Strict):
     status: Literal["in_distribution", "out_of_distribution", "unchecked"]
     score: float | None = Field(default=None, ge=0.0)
     threshold: float | None = Field(default=None, gt=0.0)
+    # CT only: does the slice look like a LUNG-window rendering? The detector's output depends on the CT window (2026-12), so a mediastinal or wide-window slice
+    # is not answered. "unchecked" for histology and when the probe file is absent. A screen trained on one source, not a measurement.
+    window: Literal["lung", "not_lung", "unchecked"] = "unchecked"
+    window_probability: float | None = Field(default=None, ge=0.0, le=1.0, description="probability that the slice is a lung-window rendering")
+    window_threshold: float | None = Field(default=None, gt=0.0, lt=1.0)
 
     @model_validator(mode="after")
     def _consistent(self) -> "InputCheck":
@@ -91,6 +96,14 @@ class InputCheck(Strict):
                 raise ValueError("score and threshold are required when the guard ran")
             if (self.score <= self.threshold) != (self.status == "in_distribution"):
                 raise ValueError("status must agree with score <= threshold")
+        if self.window == "unchecked":
+            if self.window_probability is not None or self.window_threshold is not None:
+                raise ValueError("an unchecked window must not carry a probability or threshold")
+        else:
+            if self.window_probability is None or self.window_threshold is None:
+                raise ValueError("window_probability and window_threshold are required when the window was checked")
+            if (self.window_probability >= self.window_threshold) != (self.window == "lung"):
+                raise ValueError("window must agree with window_probability >= window_threshold")
         return self
 
 
@@ -129,7 +142,7 @@ class SubtypeInfo(Strict):
 
 
 class PredictionResponse(Strict):
-    schema_version: Literal["1.7"] = "1.7"
+    schema_version: Literal["1.8"] = "1.8"
     request_id: str
     modality: Modality
     model: ModelInfo
@@ -157,19 +170,19 @@ class ErrorDetail(Strict):
 
 
 class ErrorResponse(Strict):
-    schema_version: Literal["1.7"] = "1.7"
+    schema_version: Literal["1.8"] = "1.8"
     request_id: str | None = None
     error: ErrorDetail
 
 
 class HealthResponse(Strict):
-    schema_version: Literal["1.7"] = "1.7"
+    schema_version: Literal["1.8"] = "1.8"
     status: Literal["ok", "degraded"]
     models_loaded: list[Modality]
 
 
 class ModelsResponse(Strict):
-    schema_version: Literal["1.7"] = "1.7"
+    schema_version: Literal["1.8"] = "1.8"
     models: list[ModelInfo]
 
 # ---- report (schema 1.3)
@@ -190,7 +203,7 @@ class Report(Strict):
 
 
 class ReportResponse(Strict):
-    schema_version: Literal["1.7"] = "1.7"
+    schema_version: Literal["1.8"] = "1.8"
     request_id: str
     analysis: PredictionResponse
     report: Report
@@ -312,7 +325,7 @@ class BoardReview(Strict):
 
 
 class CaseResponse(Strict):
-    schema_version: Literal["1.7"] = "1.7"
+    schema_version: Literal["1.8"] = "1.8"
     request_id: str
     opinions: list[AgentOpinion] = Field(min_length=1, max_length=2)
     quality: QualityReview

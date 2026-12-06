@@ -9,6 +9,7 @@ export const REVIEW_TEXT: Record<PredictionResponse["review_reasons"][number], s
   low_confidence: "The model's confidence is below the review threshold.",
   ambiguous_top_two: "The two most likely classes are close together.",
   out_of_distribution: "The image does not look like the data this model was trained on, so the prediction is unreliable.",
+  unsuitable_window: "The slice is not a lung-window rendering, and the detector's answer depends on the CT window, so the result is unreliable.",
 };
 
 export const WARNING_TEXT: Record<PredictionResponse["warnings"][number], string> = {

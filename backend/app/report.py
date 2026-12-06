@@ -51,8 +51,10 @@ def next_steps(resp: PredictionResponse) -> list[str]:
     steps: list[str] = []
     if resp.input_check.status == "out_of_distribution":
         steps.append("Do not rely on this result: the image does not resemble the data the model was trained on.")
+    if resp.input_check.window == "not_lung":
+        steps.append("Do not rely on this result: the slice is not a lung-window rendering and the detector's answer depends on the CT window. Re-export with a lung window.")
     steps.append("Have a qualified radiologist or pathologist review the original image; this output is not a diagnosis.")
-    if resp.review_recommended and resp.input_check.status != "out_of_distribution":
+    if resp.review_recommended and resp.input_check.status != "out_of_distribution" and resp.input_check.window != "not_lung":
         steps.append("Prioritise for human review: the model flagged this case as uncertain.")
     steps.append("Correlate with clinical history and other investigations before any decision.")
     return steps[:4]
@@ -99,10 +101,12 @@ class TemplateReporter:
                  "out_of_distribution": "The image FAILED the input check: it does not resemble the training data, so the class is unreliable.",
                  "unchecked": "The input check was not run for this model."}[resp.input_check.status]
         obs.append(check)
+        if resp.input_check.window == "not_lung":
+            obs.append("The slice does NOT look like a lung-window rendering; the detector's answer depends on the CT window, so it is unreliable here.")
         if resp.modality == "ct" and p.label == "normal":
             obs.append(ct_normal_caution())
         if resp.review_recommended:
-            reasons = {"low_confidence": "low confidence", "ambiguous_top_two": "two classes are close", "out_of_distribution": "input check failed"}
+            reasons = {"low_confidence": "low confidence", "ambiguous_top_two": "two classes are close", "out_of_distribution": "input check failed", "unsuitable_window": "not a lung-window rendering"}
             obs.append("Flagged for human review: " + ", ".join(reasons[r] for r in resp.review_reasons) + ".")
         return Report(source="template", generator=TEMPLATE_ID, summary=summary, observations=obs[:5],
                       limitations=_limitations(resp), next_steps=next_steps(resp))

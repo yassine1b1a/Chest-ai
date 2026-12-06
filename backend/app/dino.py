@@ -151,10 +151,44 @@ def load_subtype(models_dir: Path, stem: str = "dino_subtype_ct") -> SubtypeHead
     return SubtypeHead(classes, mean, scale, coef, intercept, temperature, bool(meta.get("provisional", False)), hashlib.sha256(npz.read_bytes()).hexdigest()[:12])
 
 
+@dataclass(frozen=True)
+class WindowProbe:
+    """Does the slice look like a LUNG-window rendering? Linear head on the SAME embedding (training/window_probe.py). The detector's output depends on the CT window,
+    so a mediastinal or wide-window slice must not be answered as if it were a lung-window one. Trained on one source (TCIA, 25 patients): a screen, not a measurement."""
+    mean: np.ndarray
+    scale: np.ndarray
+    coef: np.ndarray
+    intercept: float
+    threshold: float = 0.5   # probability of "lung window" below which the slice is called not_lung
+
+    def probability(self, embedding: np.ndarray) -> float:
+        z = (_l2(np.asarray(embedding, dtype=np.float64)) - self.mean) / self.scale
+        return float(1.0 / (1.0 + np.exp(-(z @ self.coef + self.intercept))))
+
+
+def load_window_probe(models_dir: Path, stem: str = "ct_window_probe") -> WindowProbe | None:
+    """Optional: None when the files are absent (the response then says window = unchecked). A malformed file raises. deploy/build-space.ps1 requires it for deployments."""
+    npz, meta_path = Path(models_dir) / f"{stem}.npz", Path(models_dir) / f"{stem}.json"
+    if not npz.exists() or not meta_path.exists():
+        return None
+    z, meta = np.load(npz), json.loads(meta_path.read_text(encoding="utf-8"))
+    if meta.get("classes") != ["not_lung_window", "lung_window"]:
+        raise ValueError(f"{meta_path.name}: classes must be ['not_lung_window', 'lung_window']")
+    mean, scale, coef = (z[k].astype(np.float64) for k in ("mean", "scale", "coef"))
+    intercept, threshold = float(z["intercept"]), float(meta.get("threshold", 0.5))
+    if any(a.shape != (EMBED_DIM,) or not np.isfinite(a).all() for a in (mean, scale, coef)) or (scale <= 0).any():
+        raise ValueError(f"{npz.name}: vectors must be finite, length {EMBED_DIM}, with positive scale")
+    if not (np.isfinite(intercept) and 0.0 < threshold < 1.0):
+        raise ValueError(f"{meta_path.name}: malformed scalars")
+    return WindowProbe(mean, scale, coef, intercept, threshold)
+
+
 class DinoDetector:
-    def __init__(self, embed: Callable[[Image.Image], np.ndarray], artifacts: DetectorArtifacts, encoder_revision: str = "", subtype: SubtypeHead | None = None):
+    def __init__(self, embed: Callable[[Image.Image], np.ndarray], artifacts: DetectorArtifacts, encoder_revision: str = "", subtype: SubtypeHead | None = None,
+                 window_probe: WindowProbe | None = None):
         self.embed, self.head, self.guard, self.meta, self.version, self.encoder_revision = embed, artifacts.head, artifacts.guard, artifacts.meta, artifacts.version, encoder_revision
         self.subtype = subtype
+        self.window_probe = window_probe
 
     def infer(self, image: Image.Image) -> tuple[float, np.ndarray]:
         feature = self.embed(image)

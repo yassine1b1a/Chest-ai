@@ -130,7 +130,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
   const usable = data.opinions.filter((o) => o.status === "ok");
   const usedModalities: Modality[] = (usable.length ? usable : data.opinions).map((o) => o.modality);
   const ctNormal = usable.some((o) => o.analysis && needsNormalCaution(o.modality, o.analysis.prediction.label));
-  const overridable =data.opinions.some((o) => o.status === "rejected" && o.rejection?.code === "out_of_distribution");
+  const overridable =data.opinions.some((o) => o.status === "rejected" && (o.rejection?.code === "out_of_distribution" || o.rejection?.code === "unsuitable_window"));
   const [copied, setCopied] = useState(false);
   const json = JSON.stringify(data, null, 2);
   const copy = async () => {

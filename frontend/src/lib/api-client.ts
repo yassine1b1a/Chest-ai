@@ -18,6 +18,7 @@ export const ERROR_TITLES: Record<ErrorCode, string> = {
   no_usable_input: "None of the images could be analysed",
   no_image_detail: "This image is blank or has no detail",
   out_of_distribution: "This doesn't look like the right kind of image",
+  unsuitable_window: "This CT is not in a lung window",
   model_unavailable: "The model isn't available",
   http_error: "The service returned an error",
   internal_error: "Something went wrong on the server",

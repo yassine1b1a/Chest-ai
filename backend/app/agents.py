@@ -54,6 +54,13 @@ def quality_review(opinions: list[AgentOpinion]) -> QualityReview:
             checks.append(QualityCheck(name=f"{o.agent}: input check", status="warn", detail="The out-of-distribution guard was not available for this model."))
         else:
             checks.append(QualityCheck(name=f"{o.agent}: input check", status="fail", detail="The image does not resemble the training data (analysed by explicit override); treat this opinion as unreliable."))
+        if o.modality == "ct":
+            if ic.window == "lung":
+                checks.append(QualityCheck(name=f"{o.agent}: CT window", status="pass", detail="The slice looks like a lung-window rendering, the window the detector is meant for."))
+            elif ic.window == "not_lung":
+                checks.append(QualityCheck(name=f"{o.agent}: CT window", status="fail", detail="The slice does not look like a lung-window rendering (analysed by explicit override): the detector's answer depends on the CT window, so treat it as unreliable."))
+            else:
+                checks.append(QualityCheck(name=f"{o.agent}: CT window", status="warn", detail="The CT window was not checked: the detector's answer depends on it and is only meaningful for lung-window renderings."))
         checks.append(QualityCheck(name=f"{o.agent}: calibration", status="pass" if a.model.calibrated else "warn",
                                    detail="Probabilities are temperature-calibrated." if a.model.calibrated
                                    else "The score is not a calibrated probability: treat the percentage as a rough strength of evidence, not a chance of being right."))
@@ -90,7 +97,7 @@ def build_consensus(opinions: list[AgentOpinion]) -> Consensus:
     reasons: list[str] = []
     for o in ok:
         for r in o.analysis.review_reasons:
-            mapped = {"low_confidence": "low_confidence", "ambiguous_top_two": "ambiguous_top_two", "out_of_distribution": "input_check_failed"}[r]
+            mapped = {"low_confidence": "low_confidence", "ambiguous_top_two": "ambiguous_top_two", "out_of_distribution": "input_check_failed", "unsuitable_window": "input_check_failed"}[r]
             if mapped not in reasons:
                 reasons.append(mapped)
     rationale = [_line(o) for o in ok]

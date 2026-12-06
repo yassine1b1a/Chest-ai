@@ -23,6 +23,7 @@ New-Secret   # -> SITE_PASSWORD
    | File | Role |
    |---|---|
    | `dino_head_ct.npz` + `dino_head_ct.json` | CT linear head, threshold and kNN guard (export of `training/dino_final.ipynb`) |
+   | `ct_window_probe.npz` + `ct_window_probe.json` | CT window check (lung window or not), export of `training/window_probe.py`. `deploy/build-space.ps1` requires it: without it the detector would answer mediastinal slices as if they were lung-window ones |
    | `dino_subtype_ct.npz` + `dino_subtype_ct.json` (OPTIONAL) | CT subtype hint head (adenocarcinoma / large cell / squamous), export of `training/dino_subtype.ipynb`. Copied only if BOTH exist; if only one exists the build stops. The script prints `subtype head: included (provisional=...)` or `subtype head: NOT included, the app will have no CT subtype hint` |
    | `dinov2-base\` (`config.json`, `preprocessor_config.json`, `model.safetensors`, `README.md`, `PINNED_REVISION.txt`) | frozen encoder snapshot at the pinned revision (the `.cache` folder is not copied) |
    | `input_limits.json` | texture-check limits (blank/smooth image rejection) |

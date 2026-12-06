@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.7",
+  "schema_version": "1.8",
   "request_id": "ac01d1ac1b204332b6b42aaddae6ff81",
   "opinions": [
     {
@@ -7,7 +7,7 @@
       "modality": "ct",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.7",
+        "schema_version": "1.8",
         "request_id": "ac01d1ac1b204332b6b42aaddae6ff81",
         "modality": "ct",
         "model": {
@@ -30,7 +30,10 @@
         "input_check": {
           "status": "in_distribution",
           "score": 0.0063,
-          "threshold": 0.2922
+          "threshold": 0.2922,
+          "window": "unchecked",
+          "window_probability": null,
+          "window_threshold": null
         },
         "prediction": {
           "label": "normal",
@@ -71,7 +74,7 @@
       "modality": "histology",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.7",
+        "schema_version": "1.8",
         "request_id": "ac01d1ac1b204332b6b42aaddae6ff81",
         "modality": "histology",
         "model": {
@@ -95,7 +98,10 @@
         "input_check": {
           "status": "out_of_distribution",
           "score": 16386.7932,
-          "threshold": 6776.2508
+          "threshold": 6776.2508,
+          "window": "unchecked",
+          "window_probability": null,
+          "window_threshold": null
         },
         "prediction": {
           "label": "squamous_cell_carcinoma",

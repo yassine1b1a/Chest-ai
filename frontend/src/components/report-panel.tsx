@@ -18,7 +18,7 @@ export function ReportPanel({ modality, file, analysis }: { modality: Modality; 
     abortRef.current = ctrl;
     setState({ kind: "loading" });
     try {
-      const out = await fetchReport(modality, file, { signal: ctrl.signal, allowOod: analysis.input_check.status === "out_of_distribution" });
+      const out = await fetchReport(modality, file, { signal: ctrl.signal, allowOod: analysis.input_check.status === "out_of_distribution" || analysis.input_check.window === "not_lung" });
       if (ctrl.signal.aborted) return;
       setState(out.ok ? { kind: "done", data: out.data } : { kind: "error", error: out.error });
     } catch {

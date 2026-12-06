@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.7",
+  "schema_version": "1.8",
   "request_id": "b966d281f7024a3f8f11c96a992f4deb",
   "modality": "histology",
   "model": {
@@ -23,7 +23,10 @@
   "input_check": {
     "status": "out_of_distribution",
     "score": 16386.7932,
-    "threshold": 6776.2508
+    "threshold": 6776.2508,
+    "window": "unchecked",
+    "window_probability": null,
+    "window_threshold": null
   },
   "prediction": {
     "label": "squamous_cell_carcinoma",

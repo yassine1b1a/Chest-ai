@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.8",
+  "request_id": "5b0f6a2a1c4e4d8f9a3e7c2d1b6a9e44",
+  "error": {
+    "code": "unsuitable_window",
+    "message": "This slice does not look like a lung-window CT rendering (it may use a mediastinal or wide window). The detector's answer depends on the CT window, so it cannot be trusted here and no prediction was made. Export the slice with a lung window (about level -600, width 1500) and try again."
+  }
+}

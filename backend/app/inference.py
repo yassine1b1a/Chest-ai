@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 from .config import CANONICAL_LABELS, DINO_HEAD_STEM, DINO_HUB_ID, DISPLAY_NAMES, MODALITY_ARTIFACTS, Settings, display_name
-from .dino import DinoDetector, DinoEmbedder, load_artifacts, load_subtype, resolve_encoder_source
+from .dino import DinoDetector, DinoEmbedder, load_artifacts, load_subtype, load_window_probe, resolve_encoder_source
 from .ood import OodStats, load_ood
 from .preprocess import to_array
 from .schemas import ClassProbability, DetectorInfo, InputCheck, ModelInfo, Prediction, SubtypeInfo
@@ -93,7 +93,12 @@ class ModelRegistry:
         if b.detector is not None:   # CT: frozen DINOv2 -> linear score. logits = [0, score - threshold] so softmax gives sigmoid(score - threshold) for "malignant"
             score, feature = b.detector.infer(image)
             thr = b.detector.head.threshold
-            return Inference(np.array([0.0, score - thr]), check_input(b.detector.guard, feature),
+            check = check_input(b.detector.guard, feature)
+            probe = b.detector.window_probe
+            if probe is not None:
+                p = probe.probability(feature)
+                check = check.model_copy(update=dict(window="lung" if p >= probe.threshold else "not_lung", window_probability=round(p, 4), window_threshold=probe.threshold))
+            return Inference(np.array([0.0, score - thr]), check,
                              DetectorInfo(score=round(score, 6), threshold=round(thr, 6)), _subtype_hint(b.detector, score, feature))
         x = torch.from_numpy(to_array(image, b.resize, b.crop, b.mean, b.std)).unsqueeze(0)
         with torch.inference_mode():
@@ -106,7 +111,7 @@ class ModelRegistry:
     def _load_ct(settings: Settings) -> _Bundle:
         art = load_artifacts(settings.models_dir, DINO_HEAD_STEM)          # raises when the export is missing: CT is never silently served by an old model
         source, revision = resolve_encoder_source(settings.models_dir, settings.dino_path, DINO_HUB_ID)
-        det = DinoDetector(DinoEmbedder(source), art, revision, load_subtype(settings.models_dir))   # the subtype head is optional
+        det = DinoDetector(DinoEmbedder(source), art, revision, load_subtype(settings.models_dir), load_window_probe(settings.models_dir))   # subtype head and window probe are optional files
         info = ModelInfo(modality="ct", name="onco-ct-dinov2-linear", architecture="dinov2-base + linear head",
                          version=art.version, classes=["normal", "malignant"], calibrated=False, temperature=1.0)
         return _Bundle(info=info, ood=art.guard, detector=det)

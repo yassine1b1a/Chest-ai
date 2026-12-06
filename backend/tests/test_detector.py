@@ -1,4 +1,4 @@
-﻿"""CT detector at the registry / prediction / contract level (fake embedder, no real weights)."""
+"""CT detector at the registry / prediction / contract level (fake embedder, no real weights)."""
 import numpy as np
 import pytest
 from PIL import Image
@@ -97,7 +97,7 @@ def _good_payload(client):
 
 
 def test_schema_version_is_1_6_everywhere(client):
-    assert SCHEMA_VERSION == "1.7"
+    assert SCHEMA_VERSION == "1.8"
     body = _good_payload(client)
     assert body["schema_version"] == SCHEMA_VERSION and client.get("/health").json()["schema_version"] == SCHEMA_VERSION
     assert client.get("/v1/models").json()["schema_version"] == SCHEMA_VERSION

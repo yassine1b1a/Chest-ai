@@ -293,7 +293,7 @@ def test_predict_ct_returns_the_subtype_hint_end_to_end(make_client):
         r = _post_ct(c)
         hist = c.post("/v1/predict/histology", files={"file": ("a.png", png_bytes(), "image/png")})
     body = PredictionResponse.model_validate(r.json())
-    assert body.schema_version == "1.7" and body.prediction.label == "malignant"
+    assert body.schema_version == "1.8" and body.prediction.label == "malignant"
     assert body.subtype == LCC_TOP and r.json()["subtype"]["validation"] == "in_dataset_only"
     assert PredictionResponse.model_validate(hist.json()).subtype is None
 

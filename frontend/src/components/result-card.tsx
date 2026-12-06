@@ -12,7 +12,7 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
   const [copied, setCopied] = useState(false);
   const json = JSON.stringify(data, null, 2);
   const det = data.detector; // present for CT: a raw score, never a probability
-  const unreliable = data.input_check.status === "out_of_distribution"; // shown only after an explicit override
+  const unreliable = data.input_check.status === "out_of_distribution" || data.input_check.window === "not_lung"; // shown only after an explicit override
 
   const copy = async () => {
     try {

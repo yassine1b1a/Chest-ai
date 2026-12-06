@@ -1,10 +1,10 @@
 /**
- * Mirror of backend/app/schemas.py (schema version 1.7). Strict on purpose: if the backend
+ * Mirror of backend/app/schemas.py (schema version 1.8). Strict on purpose: if the backend
  * adds/removes a field, parsing fails loudly instead of the UI silently showing wrong data.
  */
 import { z } from "zod";
 
-export const SCHEMA_VERSION = "1.7" as const;
+export const SCHEMA_VERSION = "1.8" as const;
 
 export const MODALITIES = ["ct", "histology"] as const;
 export type Modality = (typeof MODALITIES)[number];
@@ -54,7 +54,7 @@ export const PredictionSchema = z
     if (Math.abs(ps[0] - ps[1] - p.margin) > 1e-6) fail("margin must equal top-1 minus top-2");
   });
 
-export const ReviewReason = z.enum(["low_confidence", "ambiguous_top_two", "out_of_distribution"]);
+export const ReviewReason = z.enum(["low_confidence", "ambiguous_top_two", "out_of_distribution", "unsuitable_window"]);
 export const WarningCode = z.enum(["uncalibrated_model", "ood_guard_unavailable"]);
 
 /** Out-of-distribution guard: does the image look like the images the model was trained on? */
@@ -63,6 +63,10 @@ export const InputCheckSchema = z
     status: z.enum(["in_distribution", "out_of_distribution", "unchecked"]),
     score: z.number().min(0).nullable(),
     threshold: z.number().positive().nullable(),
+    // CT only (schema 1.8): does the slice look like a LUNG-window rendering? "unchecked" for histology and when the backend has no probe.
+    window: z.enum(["lung", "not_lung", "unchecked"]),
+    window_probability: z.number().min(0).max(1).nullable(),
+    window_threshold: z.number().gt(0).lt(1).nullable(),
   })
   .strict()
   .superRefine((c, ctx) => {
@@ -73,6 +77,13 @@ export const InputCheckSchema = z
       fail("score and threshold are required when the guard ran");
     } else if (c.score <= c.threshold !== (c.status === "in_distribution")) {
       fail("status must agree with score <= threshold");
+    }
+    if (c.window === "unchecked") {
+      if (c.window_probability !== null || c.window_threshold !== null) fail("an unchecked window must not carry a probability or threshold");
+    } else if (c.window_probability === null || c.window_threshold === null) {
+      fail("window_probability and window_threshold are required when the window was checked");
+    } else if (c.window_probability >= c.window_threshold !== (c.window === "lung")) {
+      fail("window must agree with window_probability >= window_threshold");
     }
   });
 export type InputCheck = z.infer<typeof InputCheckSchema>;
@@ -166,7 +177,7 @@ export type ReportResponse = z.infer<typeof ReportResponseSchema>;
 /** Codes the Python backend can send, plus three that only the Next.js proxy/client can produce. */
 export const ErrorCode = z.enum([
   "invalid_request", "empty_file", "file_too_large", "unsupported_media_type", "invalid_image", "image_too_small",
-  "image_too_large", "no_image_detail", "no_usable_input", "out_of_distribution", "model_unavailable", "http_error", "internal_error",
+  "image_too_large", "no_image_detail", "no_usable_input", "out_of_distribution", "unsuitable_window", "model_unavailable", "http_error", "internal_error",
   "backend_unreachable", "bad_gateway", "timeout",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;

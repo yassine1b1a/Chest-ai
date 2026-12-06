@@ -200,12 +200,17 @@ function LoadingState() {
 }
 
 function ErrorState({ error, modality, onRetry, onOverride }: { error: ApiFailure; modality: Modality; onRetry?: () => void; onOverride?: () => void }) {
-  const notRightImage = error.code === "out_of_distribution";
+  const notRightImage = error.code === "out_of_distribution" || error.code === "unsuitable_window";
+  const wrongWindow = error.code === "unsuitable_window";
   return (
     <div role="alert" className="rounded-xl border border-danger/40 bg-danger-soft p-4">
       <p className="font-semibold text-danger">{ERROR_TITLES[error.code]}</p>
       <p className="mt-1 text-sm">{error.message}</p>
-      {notRightImage && (
+      {wrongWindow ? (
+        <p className="mt-2 text-sm text-muted">
+          Export the slice again with a lung window (about level −600, width 1500). The same slice in a mediastinal or wide window gets a different answer from this detector.
+        </p>
+      ) : notRightImage && (
         <p className="mt-2 text-sm text-muted">
           Check that you chose the right image type ({MODALITY_INFO[modality].name}) and that the file is the image itself, not a screenshot or photo of a screen.
         </p>

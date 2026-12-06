@@ -96,6 +96,16 @@ The models always pick a class, so each modality has a guard.
 - If `ood_hist.npz` is missing the histology service still runs, but every response carries `input_check.status = "unchecked"` and the warning
   `ood_guard_unavailable`. **Do not deploy without the guard files.**
 
+## CT window check (schema 1.8)
+The CT detector's output depends on the CT window, not only on the tumor (2026-12, Lung-PET-CT-Dx: at lung windows it flagged about 80% of tumor-free slices, at mediastinal and wide windows almost nothing, so
+"No malignancy flagged" meant little there). Retraining did not fix it (`training/window_robust.ipynb`, gates failed), so the app screens the window instead.
+- `models/ct_window_probe.npz` + `.json` (built by `training/window_probe.py`): a linear head on the SAME DINOv2 embedding, "lung window" vs not. `input_check.window` is `lung`, `not_lung` or `unchecked`
+  (histology, or no probe file), with `window_probability` and `window_threshold`.
+- `not_lung` answers `422 unsuitable_window`, no prediction. `?allow_ood=true` overrides it (same flag as the guard): the response then carries review reason `unsuitable_window`, the board shows a failed
+  "CT window" check and the report says the result is unreliable.
+- **Evidence is thin:** trained on one source (25 TCIA patients, windows chosen by us). Patient-grouped CV: 100% of lung-window renders pass, 0% of mediastinal and wide renders pass. On the Kaggle test images
+  (not used for fitting) 100% of large cell, 98% of adenocarcinoma, 94% of squamous and 72% of normal slices pass; the rest, including many Kaggle normals, really are mediastinal renders. It has NOT been
+  checked on any other hospital's CT, so it may wrongly refuse some legitimate lung-window slices. It is a screen, not a measurement.
 ## Env vars
 `CHEST_MODELS_DIR`, `CHEST_DINO_PATH` (local DINOv2 snapshot; default `<models>/dinov2-base`), `CHEST_MAX_UPLOAD_MB` (10), `CHEST_REVIEW_THRESHOLD` (0.80), `CHEST_AMBIGUITY_MARGIN` (0.20),
 `CHEST_CORS_ORIGINS` (`http://localhost:3000`), `CHEST_TORCH_THREADS` (2), `CHEST_REPORT_BACKEND` (`template`), `CHEST_MEDGEMMA_URL`,

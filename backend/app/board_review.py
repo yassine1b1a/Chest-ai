@@ -47,7 +47,8 @@ def _opinion_facts(o) -> dict[str, Any]:
     a = o.analysis
     p = a.prediction
     d.update(label=p.label, display_name=p.display_name, calibrated=a.model.calibrated, review_flags=list(a.review_reasons), warnings=list(a.warnings),
-             input_check={"status": a.input_check.status, "score": a.input_check.score, "threshold": a.input_check.threshold})
+             input_check={"status": a.input_check.status, "score": a.input_check.score, "threshold": a.input_check.threshold,
+                                                   "window": a.input_check.window})
     if a.detector is not None:           # CT: the raw score only. The sigmoid "probability" is deliberately NOT given, so a model cannot quote it.
         d["detector"] = {"score": a.detector.score, "threshold": a.detector.threshold}
     else:

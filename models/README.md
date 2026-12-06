@@ -5,6 +5,7 @@ Trained weights are intentionally **not** in git (see `.gitignore`: this README 
 | File | What | Where it comes from |
 |---|---|---|
 | `dino_head_ct.npz`, `dino_head_ct.json` | CT linear head (standardisation, coefficients, threshold), kNN guard reference, metadata | exported by `training/dino_final.ipynb` (built by `training/build_dino_final_notebook.py`), run in Colab |
+| `ct_window_probe.npz`, `ct_window_probe.json` | CT window check: lung window or not (linear head on the same embedding). Built by `training/window_probe.py` from the TCIA multi-window set; without it `input_check.window` is `unchecked`. |
 | `dino_subtype_ct.npz`, `dino_subtype_ct.json` (**optional**) | CT subtype hint head (adenocarcinoma / large cell / squamous): standardisation, coefficients, temperature, metadata incl. `provisional` | exported by `training/dino_subtype.ipynb` (group-aware CV on the Kaggle cancer slices). Both files or neither; absent = the app has no subtype hint |
 | `dinov2-base/` (`config.json`, `preprocessor_config.json`, `model.safetensors` 346 MB, `README.md`, `PINNED_REVISION.txt`) | frozen DINOv2 encoder snapshot, `facebook/dinov2-base` at commit `f9e44c814b77203eaa57a6bdbbd535f21ede1415` | one-time download, command below |
 | `input_limits.json` | texture-check limits (blank/smooth image rejection) | `training/chest_ai_colab.ipynb` (`build_ood.py:texture_limits`) |

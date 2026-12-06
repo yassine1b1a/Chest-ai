@@ -1,4 +1,4 @@
-﻿# Assembles deploy\dist\space : a folder you push to a (PRIVATE) Hugging Face Space. Run from the repo root:  .\deploy\build-space.ps1
+# Assembles deploy\dist\space : a folder you push to a (PRIVATE) Hugging Face Space. Run from the repo root:  .\deploy\build-space.ps1
 # -ModelsDir (optional, default = <repo>\models) lets you build from, or test the checks against, another models folder.
 param([string]$ModelsDir = "", [switch]$NoSubtype)   # -NoSubtype: leave the CT subtype head out even if it exists (the app then shows no subtype hint)
 $ErrorActionPreference = "Stop"
@@ -7,8 +7,8 @@ $out = Join-Path $PSScriptRoot "dist\space"
 $models = if ($ModelsDir) { $ModelsDir } else { Join-Path $root "models" }
 # OPTIONAL CT subtype head (schema 1.6): shipped only when BOTH files exist; exactly one of them is an error.
 $subtype = "dino_subtype_ct.npz","dino_subtype_ct.json"
-# Single files the backend needs. The OLD CT artifacts (model_ct.pt, labels_ct.json, ood_ct.npz) are deliberately NOT shipped.
-$need = "dino_head_ct.npz","dino_head_ct.json","input_limits.json","model_hist.pt","labels_hist.json","ood_hist.npz"
+# Single files the backend needs (ct_window_probe.* = the CT window check: without it the detector would answer mediastinal slices as if they were lung-window ones). The OLD CT artifacts (model_ct.pt, labels_ct.json, ood_ct.npz) are deliberately NOT shipped.
+$need = "dino_head_ct.npz","dino_head_ct.json","ct_window_probe.npz","ct_window_probe.json","input_limits.json","model_hist.pt","labels_hist.json","ood_hist.npz"
 # Files the pinned DINOv2 snapshot must contain
 $encoder = "config.json","preprocessor_config.json","model.safetensors","README.md","PINNED_REVISION.txt"
 $missing = @()

@@ -136,6 +136,12 @@ def create_app(registry: Registry | None = None, settings: Settings | None = Non
                      inf.input_check.score, inf.input_check.threshold, request.state.request_id)
             raise ApiError("out_of_distribution",
                            f"This image does not look like a {MODALITY_LABELS[modality]} the model was trained on, so no prediction was made.", 422)
+        if inf.input_check.window == "not_lung" and not allow_ood:
+            log.info("rejected %s image: not a lung-window rendering (p=%.3f < %.3f) req=%s", modality, inf.input_check.window_probability,
+                     inf.input_check.window_threshold, request.state.request_id)
+            raise ApiError("unsuitable_window",
+                           "This slice does not look like a lung-window CT rendering (it may use a mediastinal or wide window). The detector's answer depends on the "
+                           "CT window, so it cannot be trusted here and no prediction was made. Export the slice with a lung window (about level -600, width 1500) and try again.", 422)
         prediction, reasons = make_prediction(info, inf.logits, settings)
         warnings: list[str] = []
         if not info.calibrated:
@@ -144,6 +150,8 @@ def create_app(registry: Registry | None = None, settings: Settings | None = Non
             warnings.append("ood_guard_unavailable")
         if inf.input_check.status == "out_of_distribution":  # only reachable with allow_ood=true
             reasons.append("out_of_distribution")
+        if inf.input_check.window == "not_lung":              # only reachable with allow_ood=true
+            reasons.append("unsuitable_window")
         resp = PredictionResponse(
             request_id=request.state.request_id, modality=modality, model=info,
             image=ImageInfo(width=image.width, height=image.height, sha256=hashlib.sha256(data).hexdigest()),

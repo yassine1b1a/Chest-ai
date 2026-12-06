@@ -100,7 +100,7 @@ The models always pick a class, so each modality has a guard.
 `CHEST_MODELS_DIR`, `CHEST_DINO_PATH` (local DINOv2 snapshot; default `<models>/dinov2-base`), `CHEST_MAX_UPLOAD_MB` (10), `CHEST_REVIEW_THRESHOLD` (0.80), `CHEST_AMBIGUITY_MARGIN` (0.20),
 `CHEST_CORS_ORIGINS` (`http://localhost:3000`), `CHEST_TORCH_THREADS` (2), `CHEST_REPORT_BACKEND` (`template`), `CHEST_MEDGEMMA_URL`,
 `CHEST_MEDGEMMA_TOKEN`, `CHEST_MEDGEMMA_MODEL` (`google/medgemma-4b-it`), `CHEST_REPORT_TIMEOUT` (45),
-`CHEST_LLM_URL`, `CHEST_LLM_MODEL`, `CHEST_LLM_TOKEN`, `CHEST_LLM_TIMEOUT` (60) for the text-only reviewers (off when the URL is empty),
+`CHEST_LLM_URL`, `CHEST_LLM_MODEL`, `CHEST_LLM_TOKEN`, `CHEST_LLM_TIMEOUT` (60), `CHEST_LLM_MAX_TOKENS` (2500) for the text-only reviewers (off when the URL is empty),
 `CHEST_API_KEY` (when set, every `/v1/*` call needs it as `X-API-Key`, and `/docs` + `/openapi.json` are disabled), `CHEST_RATE_LIMIT_PER_MIN` (60 per client IP, 0 = off).
 Standard Hugging Face switches also apply: `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` (set in the Space image). Resources: encoder weights ~350 MB on disk, ~0.11 s per CT image on 2 CPU threads, first start loads in ~8 s.
 Deployment: see `../DEPLOY.md`.

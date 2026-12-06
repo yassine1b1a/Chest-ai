@@ -62,6 +62,7 @@ class Settings:
     llm_token: str = field(default="", repr=False)   # secret: never logged, never returned
     llm_model: str = ""               # required when llm_url is set
     llm_timeout: float = 60.0         # per call; a case makes up to 3 calls (+ one repair retry each)
+    llm_max_tokens: int = 2500        # answer budget per call; reasoning models spend part of it on thinking, so keep it generous
     api_key: str = field(default="", repr=False)  # when set, every /v1/* call must send it as X-API-Key (private deployments)
     rate_limit_per_min: int = 60                   # per client IP, /v1/* only; 0 disables
 
@@ -85,6 +86,7 @@ def load_settings() -> Settings:
         llm_token=env.get("CHEST_LLM_TOKEN", "").strip(),
         llm_model=env.get("CHEST_LLM_MODEL", "").strip(),
         llm_timeout=float(env.get("CHEST_LLM_TIMEOUT", "60")),
+        llm_max_tokens=int(env.get("CHEST_LLM_MAX_TOKENS", "2500")),
         api_key=env.get("CHEST_API_KEY", "").strip(),
         rate_limit_per_min=int(env.get("CHEST_RATE_LIMIT_PER_MIN", "60")),
     )

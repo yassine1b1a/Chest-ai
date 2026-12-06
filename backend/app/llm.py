@@ -52,4 +52,4 @@ def build_llm(settings: Settings) -> ChatCompletionsClient | None:
         raise ValueError("CHEST_LLM_MODEL is required when CHEST_LLM_URL is set")
     if not settings.llm_token and not local:
         raise ValueError("CHEST_LLM_TOKEN is required for a remote provider")
-    return ChatCompletionsClient(settings.llm_url, settings.llm_token, settings.llm_model, settings.llm_timeout)
+    return ChatCompletionsClient(settings.llm_url, settings.llm_token, settings.llm_model, settings.llm_timeout, max_tokens=settings.llm_max_tokens)

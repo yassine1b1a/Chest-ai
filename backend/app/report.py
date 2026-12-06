@@ -232,7 +232,7 @@ Transport = Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any
 
 
 def http_post(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> dict[str, Any]:
-    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json", **headers}, method="POST")
+    req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json", "User-Agent": "chest-ai-backend/1.7", "Accept": "application/json", **headers}, method="POST")  # urllib's default agent is blocked by some API gateways (HTTP 403)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 - scheme validated in build_reporter
             return json.loads(r.read().decode("utf-8"))

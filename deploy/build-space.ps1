@@ -23,7 +23,8 @@ if ($subPresent.Count -eq 1) {
     throw ("Only one of the two subtype files exists (found: models\" + $subPresent[0] + "). Provide BOTH dino_subtype_ct.npz and dino_subtype_ct.json, or neither. Refusing to build.")
 }
 $subtypeIncluded = ($subPresent.Count -eq 2)
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+# Rebuild in place but KEEP the folder's own .git (history, remote, LFS config), so a rebuild is a normal commit + push.
+if (Test-Path $out) { Get-ChildItem $out -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force }
 New-Item -ItemType Directory -Force "$out\models" | Out-Null
 Copy-Item "$PSScriptRoot\space\*" $out -Recurse -Force
 Copy-Item "$PSScriptRoot\space\.gitattributes" $out -Force

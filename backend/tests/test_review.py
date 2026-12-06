@@ -175,3 +175,29 @@ def test_client_payload_is_text_only_and_errors_are_wrapped():
 
     with pytest.raises(LlmError):
         ChatCompletionsClient("https://x.test/v1", "tok", "m", 5, post=boom).complete("s", "u")
+
+
+def test_http_post_sends_a_real_user_agent_not_urllibs(monkeypatch):
+    import urllib.request
+
+    from app.report import http_post
+
+    seen = {}
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self): return b'{"ok": true}'
+
+    def fake_urlopen(req, timeout):
+        seen.update({k.lower(): v for k, v in req.header_items()})
+        return R()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    assert http_post("https://x.test/v1", {"Authorization": "Bearer t"}, {"a": 1}, 5) == {"ok": True}
+    assert seen["user-agent"].startswith("chest-ai-backend") and seen["authorization"] == "Bearer t"
+
+
+def test_max_tokens_is_configurable():
+    c = build_llm(Settings(llm_url="https://x.test/v1", llm_model="m", llm_token="t", llm_max_tokens=4000))
+    assert c.max_tokens == 4000 and Settings().llm_max_tokens == 2500

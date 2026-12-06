@@ -79,7 +79,8 @@ print("scripts loaded")
 md("## 2. Data: Kaggle (A), IQ-OTH/NCCD (B, outside only), TCIA multi-window (W)")
 code("""
 ct_csv, CANARY = f"{D}/folds_ct.csv", f"{D}/canary"
-if not os.path.exists(f"{D}/emb/dinov2__ct__clean.npy") and not os.path.isdir("/content/data/ct/Data"):
+S = cs.load_sources(D, ct_csv, CANARY); pathsA, yA = S["A"]; pathsB, labB = S["B"]
+if not all(os.path.exists(p) for p in pathsA[:50] + pathsA[-50:]):      # the cached embeddings are not enough here: the simulated windows re-read the Kaggle IMAGES
     from google.colab import userdata
     try: tok = userdata.get("KAGGLE_API_TOKEN")
     except Exception: tok = None
@@ -88,7 +89,8 @@ if not os.path.exists(f"{D}/emb/dinov2__ct__clean.npy") and not os.path.isdir("/
         tok = getpass("Paste your Kaggle API token (used for this session only): ")
     os.environ["KAGGLE_API_TOKEN"] = tok.strip(); os.makedirs("/content/data/ct", exist_ok=True)
     subprocess.run(["kaggle", "datasets", "download", "-d", "mohamedhanyyy/chest-ctscan-images", "-p", "/content/data/ct", "--unzip"], check=True)
-S = cs.load_sources(D, ct_csv, CANARY); pathsA, yA = S["A"]; pathsB, labB = S["B"]
+missing = [p for p in pathsA if not os.path.exists(p)]
+assert not missing, f"{len(missing)} Kaggle images still missing after the download, e.g. {missing[:2]}"
 enc = ec.load_encoder("dinov2", "ct", D, None)
 EA = ec.cached_embed(D, enc, "ct", "clean", pathsA); EBall = ec.cached_embed(D, enc, "iqoth", "clean", pathsB)
 keep = np.isin(labB, ["normal", "malignant"]); EB = EBall[keep]; yB = (labB[keep] == "malignant").astype(int); pathsB_scored = [p for p, k in zip(pathsB, keep) if k]

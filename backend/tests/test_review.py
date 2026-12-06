@@ -77,6 +77,13 @@ def test_well_behaved_model_is_ok_and_flagged_text_only():
     assert fake.calls == ["auditor", "skeptic", "chair"]
 
 
+def test_packet_says_which_way_the_input_check_distance_reads():
+    case, _ = run(ok_script())
+    meaning = case.review.sent_to_model["opinions"][0]["input_check"]["meaning"]
+    assert "LOWER is better" in meaning and "not" not in meaning.split("LOWER is better")[0]
+    assert "confidence" in meaning  # explicitly not a confidence measure
+
+
 def test_packet_carries_no_image_or_file_identity():
     case, _ = run(ok_script())
     sent = json.dumps(case.review.sent_to_model).lower()

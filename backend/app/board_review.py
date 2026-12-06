@@ -32,6 +32,10 @@ from .schemas import AgentReview, BoardReview, ReviewItem
 log = logging.getLogger("chest_ai.review")
 PACKET_VERSION = 1
 MAX_ITEMS = {"auditor": 5, "skeptic": 5, "chair": 4}
+# Live reviewers read the distance backwards ("far below its threshold, so low confidence"), so the packet states the direction.
+INPUT_CHECK_MEANING = ("score is a distance from the training images: LOWER is better. A score below the threshold means the image resembles "
+                       "the training data (status in_distribution, a pass); above it means the image is unlike the training data (a fail). "
+                       "It says nothing about the model's confidence.")
 
 
 class ReviewError(Exception):
@@ -48,7 +52,7 @@ def _opinion_facts(o) -> dict[str, Any]:
     p = a.prediction
     d.update(label=p.label, display_name=p.display_name, calibrated=a.model.calibrated, review_flags=list(a.review_reasons), warnings=list(a.warnings),
              input_check={"status": a.input_check.status, "score": a.input_check.score, "threshold": a.input_check.threshold,
-                                                   "window": a.input_check.window})
+                          "window": a.input_check.window, "meaning": INPUT_CHECK_MEANING})
     if a.detector is not None:           # CT: the raw score only. The sigmoid "probability" is deliberately NOT given, so a model cannot quote it.
         d["detector"] = {"score": a.detector.score, "threshold": a.detector.threshold}
     else:

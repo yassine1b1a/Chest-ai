@@ -80,7 +80,7 @@ export function Board() {
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
           Add a CT image, a histology image, or both. Each agent reviews its own image, then the chair combines them with fixed rules. Disagreement is reported, never averaged away.
         </p>
-        <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
           {(["ct", "histology"] as const).map((m) => (
             <div key={m}>
               <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
@@ -210,7 +210,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
 
       <EvidenceBanner modalities={usedModalities} />
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         {data.opinions.map((o) => (
           <AgentCard key={o.agent} opinion={o} />
         ))}

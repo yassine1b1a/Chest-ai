@@ -94,7 +94,7 @@ export function Analyzer() {
   const loading = phase.kind === "loading";
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <section aria-labelledby="analyze-heading" className="card p-5 sm:p-6">
         <Eyebrow>Step 1</Eyebrow>
         <h2 id="analyze-heading" className="mt-1 font-display text-3xl">New analysis</h2>

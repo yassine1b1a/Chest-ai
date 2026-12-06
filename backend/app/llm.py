@@ -6,6 +6,7 @@ configuration choice (CHEST_LLM_URL / _TOKEN / _MODEL), not code. Reuses the sta
 """
 from __future__ import annotations
 
+import time
 from typing import Any, Callable, Protocol
 from urllib.parse import urlparse
 
@@ -24,20 +25,29 @@ class LlmClient(Protocol):
 
 
 class ChatCompletionsClient:
+    # Waits (seconds) before retrying a rate-limited call. Free tiers limit requests/tokens per minute and a case makes up to 3 calls in a row,
+    # so one short, bounded wait usually clears it; after the last wait the 429 is reported as before. Only HTTP 429 is retried.
+    RATE_LIMIT_WAITS = (4.0, 10.0)
+
     def __init__(self, url: str, token: str, model: str, timeout: float,
                  post: Callable[[str, dict[str, str], dict[str, Any], float], dict[str, Any]] = http_post,
-                 max_tokens: int = 900, temperature: float = 0.2):
-        self.url, self.model, self.timeout, self.post = url, model, timeout, post
+                 max_tokens: int = 900, temperature: float = 0.2, sleep: Callable[[float], None] = time.sleep):
+        self.url, self.model, self.timeout, self.post, self.sleep = url, model, timeout, post, sleep
         self.max_tokens, self.temperature = max_tokens, temperature
         self._headers = {"Authorization": f"Bearer {token}"} if token else {}
 
     def complete(self, system: str, user: str) -> str:
         payload = {"model": self.model, "max_tokens": self.max_tokens, "temperature": self.temperature,
                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-        try:
-            return _content(self.post(self.url, self._headers, payload, self.timeout))
-        except ReportError as e:      # http_post / _content raise this for transport, HTTP and shape problems
-            raise LlmError(str(e)) from None
+        waits = iter(self.RATE_LIMIT_WAITS)
+        while True:
+            try:
+                return _content(self.post(self.url, self._headers, payload, self.timeout))
+            except ReportError as e:      # http_post / _content raise this for transport, HTTP and shape problems
+                wait = next(waits, None) if "HTTP 429" in str(e) else None
+                if wait is None:
+                    raise LlmError(str(e)) from None
+                self.sleep(wait)
 
 
 def build_llm(settings: Settings) -> ChatCompletionsClient | None:

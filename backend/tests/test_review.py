@@ -177,6 +177,37 @@ def test_client_payload_is_text_only_and_errors_are_wrapped():
         ChatCompletionsClient("https://x.test/v1", "tok", "m", 5, post=boom).complete("s", "u")
 
 
+def test_rate_limited_call_waits_and_retries_but_only_for_429():
+    waits: list[float] = []
+    calls = {"n": 0}
+
+    def flaky(*a):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise ReportError("endpoint answered HTTP 429")
+        return {"choices": [{"message": {"content": "ok"}}]}
+
+    c = ChatCompletionsClient("https://x.test/v1", "tok", "m", 5, post=flaky, sleep=waits.append)
+    assert c.complete("s", "u") == "ok" and calls["n"] == 3 and waits == [4.0, 10.0]
+
+    def always_429(*a):
+        raise ReportError("endpoint answered HTTP 429")
+
+    waits.clear()
+    with pytest.raises(LlmError, match="429"):
+        ChatCompletionsClient("https://x.test/v1", "tok", "m", 5, post=always_429, sleep=waits.append).complete("s", "u")
+    assert waits == [4.0, 10.0]  # bounded: two waits, then the 429 is reported
+
+    waits.clear()
+
+    def forbidden(*a):
+        raise ReportError("endpoint answered HTTP 403")
+
+    with pytest.raises(LlmError, match="403"):
+        ChatCompletionsClient("https://x.test/v1", "tok", "m", 5, post=forbidden, sleep=waits.append).complete("s", "u")
+    assert waits == []  # other failures are not retried
+
+
 def test_http_post_sends_a_real_user_agent_not_urllibs(monkeypatch):
     import urllib.request
 

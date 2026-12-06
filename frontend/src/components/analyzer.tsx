@@ -9,6 +9,7 @@ import { Dropzone } from "./dropzone";
 import { EvidenceBanner } from "./evidence-banner";
 import { ReportPanel } from "./report-panel";
 import { ResultCard } from "./result-card";
+import { Button, Eyebrow, Icon, type IconName } from "./ui";
 
 type Phase =
   | { kind: "idle" }
@@ -17,6 +18,8 @@ type Phase =
   | { kind: "error"; error: ApiFailure };
 
 type HistoryItem = { id: string; at: Date; file: File; data: PredictionResponse };
+
+const MODALITY_ICON: Record<Modality, IconName> = { ct: "lung", histology: "cells" };
 
 export function Analyzer() {
   const [modality, setModality] = useState<Modality>("ct");
@@ -91,12 +94,12 @@ export function Analyzer() {
   const loading = phase.kind === "loading";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <section aria-labelledby="analyze-heading" className="rounded-2xl border border-line bg-surface p-5">
-        <h2 id="analyze-heading" className="text-lg font-semibold">New analysis</h2>
-        <p className="mt-1 text-sm text-muted">Choose the image type, add an image, and run the model.</p>
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <section aria-labelledby="analyze-heading" className="card p-5 sm:p-6">
+        <Eyebrow>Step 1</Eyebrow>
+        <h2 id="analyze-heading" className="mt-1 font-display text-3xl">New analysis</h2>
 
-        <div role="radiogroup" aria-label="Image type" className="mt-4 grid grid-cols-2 gap-2 rounded-xl bg-surface-2 p-1">
+        <div role="radiogroup" aria-label="Image type" className="mt-5 grid grid-cols-2 gap-2">
           {MODALITIES.map((m) => {
             const active = m === modality;
             return (
@@ -107,30 +110,28 @@ export function Analyzer() {
                 aria-checked={active}
                 disabled={loading}
                 onClick={() => onModality(m)}
-                className={`rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed ${active ? "border-accent bg-surface shadow-sm" : "border-line hover:bg-surface/60"}`}
+                className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition disabled:cursor-not-allowed ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-surface hover:border-accent/50"}`}
               >
-                <span className="block text-sm font-medium">{MODALITY_INFO[m].name}</span>
-                <span className="block text-xs text-muted">{MODALITY_INFO[m].blurb}</span>
+                <Icon name={MODALITY_ICON[m]} className="size-6 shrink-0" />
+                <span>
+                  <span className="block text-sm font-semibold leading-tight">{MODALITY_INFO[m].name}</span>
+                  <span className={`block text-xs ${active ? "opacity-80" : "text-muted"}`}>{MODALITY_INFO[m].blurb}</span>
+                </span>
               </button>
             );
           })}
         </div>
 
         <div className="mt-4">
-          <Dropzone fileName={file?.name ?? null} previewUrl={previewUrl} hint={MODALITY_INFO[modality].hint} problem={problem} disabled={loading} onSelect={onSelect} onClear={onClear} />
+          <Dropzone fileName={file?.name ?? null} previewUrl={previewUrl} hint={MODALITY_INFO[modality].hint} problem={problem} disabled={loading} scanning={loading} onSelect={onSelect} onClear={onClear} />
         </div>
 
-        <button
-          type="button"
-          onClick={() => run()}
-          disabled={!file || loading}
-          className="mt-4 w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-fg transition-opacity disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button variant="primary" onClick={() => run()} disabled={!file || loading} className="mt-4 w-full">
           {loading ? "Analysing…" : "Analyse image"}
-        </button>
+        </Button>
       </section>
 
-      <section aria-labelledby="result-heading" aria-live="polite" aria-busy={loading} className="rounded-2xl border border-line bg-surface p-5">
+      <section aria-labelledby="result-heading" aria-live="polite" aria-busy={loading} className="card p-5 sm:p-6">
         <h2 id="result-heading" className="sr-only">Result</h2>
         {phase.kind === "idle" && <EmptyState />}
         {phase.kind === "loading" && <LoadingState />}
@@ -138,7 +139,7 @@ export function Analyzer() {
           <ErrorState error={phase.error} modality={modality} onRetry={file ? () => run() : undefined} onOverride={file ? () => run(true) : undefined} />
         )}
         {phase.kind === "done" && (
-          <div className="space-y-5">
+          <div className="rise space-y-5">
             <ResultCard data={phase.data} />
             <ReportPanel key={phase.data.request_id} modality={phase.data.modality} file={phase.file} analysis={phase.data} />
           </div>
@@ -146,18 +147,23 @@ export function Analyzer() {
       </section>
 
       {history.length > 0 && (
-        <section aria-labelledby="history-heading" className="rounded-2xl border border-line bg-surface p-5 lg:col-span-2">
-          <h2 id="history-heading" className="text-sm font-semibold">This session</h2>
-          <p className="text-xs text-muted">Kept in this browser tab only. Cleared when you close or refresh the page.</p>
-          <ul className="mt-3 divide-y divide-line">
+        <section aria-labelledby="history-heading" className="card p-5 lg:col-span-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="history-heading" className="text-sm font-semibold">This session</h2>
+            <p className="text-xs text-muted">Kept in this tab only; cleared on refresh.</p>
+          </div>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
             {history.map((h) => (
               <li key={h.id}>
-                <button type="button" onClick={() => setPhase({ kind: "done", data: h.data, file: h.file })} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:text-accent">
-                  <span className="min-w-0 truncate">
-                    <span className="font-medium">{h.data.prediction.display_name}</span>
-                    <span className="text-muted"> · {MODALITY_INFO[h.data.modality].name} · {h.file.name}</span>
+                <button type="button" onClick={() => setPhase({ kind: "done", data: h.data, file: h.file })} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3 py-2 text-left text-sm transition hover:border-accent/60 hover:bg-surface-2">
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <Icon name={MODALITY_ICON[h.data.modality]} className="size-4 shrink-0 text-muted" />
+                    <span className="min-w-0 truncate">
+                      <span className="font-medium">{h.data.prediction.display_name}</span>
+                      <span className="text-muted"> · {h.file.name}</span>
+                    </span>
                   </span>
-                  <span className="shrink-0 tabular-nums text-muted">{h.data.detector ? `score ${signed(h.data.detector.score)}` : pct(h.data.prediction.confidence)} · {h.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-muted">{h.data.detector ? signed(h.data.detector.score) : pct(h.data.prediction.confidence)} · {h.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                 </button>
               </li>
             ))}
@@ -168,33 +174,41 @@ export function Analyzer() {
   );
 }
 
+const WILL_SHOW = [
+  ["flag", "A flag, not a diagnosis", "CT: whether the detector flags the slice. Histology: the most likely class."],
+  ["users", "When a human must look", "Low confidence or a bad input raises a review flag."],
+  ["shield", "How little it is tested", "Every result carries its validation limits."],
+] as const;
+
 function EmptyState() {
   return (
-    <div className="grid min-h-80 place-items-center text-center">
-      <div className="max-w-sm">
-        <p className="text-base font-medium">No result yet</p>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          You&apos;ll see the result (for CT, the raw detector score against its flag threshold; for histology, calibrated class probabilities) and a flag when the result should go to a human reviewer.
-        </p>
-        <div className="mt-4 text-left"><EvidenceBanner modalities={[]} /></div>
-        <p className="mt-4 text-xs leading-relaxed text-muted">Treat every output as a research aid.</p>
-      </div>
+    <div className="flex min-h-96 flex-col justify-center">
+      <Eyebrow>Step 2</Eyebrow>
+      <h2 className="mt-1 font-display text-3xl">Result appears here</h2>
+      <ul className="mt-5 space-y-4">
+        {WILL_SHOW.map(([icon, title, text]) => (
+          <li key={title} className="flex gap-3.5">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl border border-line bg-surface-2 text-accent"><Icon name={icon} className="size-[18px]" /></span>
+            <span>
+              <span className="block text-sm font-semibold">{title}</span>
+              <span className="block text-sm leading-relaxed text-muted">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6"><EvidenceBanner modalities={[]} /></div>
     </div>
   );
 }
 
 function LoadingState() {
   return (
-    <div className="space-y-4" role="status" aria-label="Analysing image">
-      <div className="skeleton h-4 w-40 rounded" />
-      <div className="skeleton h-9 w-64 rounded" />
-      <div className="skeleton h-14 w-full rounded-lg" />
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="space-y-1.5">
-          <div className="skeleton h-3 w-32 rounded" />
-          <div className="skeleton h-2 w-full rounded-full" />
-        </div>
-      ))}
+    <div className="space-y-5" role="status" aria-label="Analysing image">
+      <div className="skeleton h-3 w-32 rounded" />
+      <div className="skeleton h-12 w-4/5 rounded-lg" />
+      <div className="skeleton h-3 w-full rounded-full" />
+      <div className="skeleton h-20 w-full rounded-xl" />
+      <div className="skeleton h-11 w-full rounded-xl" />
     </div>
   );
 }
@@ -203,33 +217,28 @@ function ErrorState({ error, modality, onRetry, onOverride }: { error: ApiFailur
   const notRightImage = error.code === "out_of_distribution" || error.code === "unsuitable_window";
   const wrongWindow = error.code === "unsuitable_window";
   return (
-    <div role="alert" className="rounded-xl border border-danger/40 bg-danger-soft p-4">
-      <p className="font-semibold text-danger">{ERROR_TITLES[error.code]}</p>
-      <p className="mt-1 text-sm">{error.message}</p>
-      {wrongWindow ? (
-        <p className="mt-2 text-sm text-muted">
-          Export the slice again with a lung window (about level −600, width 1500). The same slice in a mediastinal or wide window gets a different answer from this detector.
-        </p>
-      ) : notRightImage && (
-        <p className="mt-2 text-sm text-muted">
-          Check that you chose the right image type ({MODALITY_INFO[modality].name}) and that the file is the image itself, not a screenshot or photo of a screen.
-        </p>
-      )}
-      {error.requestId && <p className="mt-2 font-mono text-xs text-muted">Request ID: {error.requestId}</p>}
-      <div className="mt-3 flex flex-wrap gap-2">
-        {onRetry && !notRightImage && (
-          <button type="button" onClick={onRetry} className="rounded-lg border border-danger/40 px-3 py-1.5 text-sm font-medium hover:bg-surface/50">
-            Try again
-          </button>
-        )}
-        {notRightImage && onOverride && (
-          <button type="button" onClick={onOverride} className="rounded-lg border border-danger/40 px-3 py-1.5 text-sm font-medium hover:bg-surface/50">
-            Analyse anyway (research use only)
-          </button>
-        )}
+    <div role="alert" className="rise rounded-2xl border border-danger/40 bg-danger-soft p-5">
+      <div className="flex items-start gap-3">
+        <Icon name="alert" className="mt-0.5 size-6 shrink-0 text-danger" />
+        <div>
+          <p className="font-display text-2xl text-danger">{ERROR_TITLES[error.code]}</p>
+          <p className="mt-2 text-sm leading-relaxed">{error.message}</p>
+          {wrongWindow ? (
+            <p className="mt-2 text-sm text-muted">
+              Export the slice again with a lung window (about level −600, width 1500). The same slice in a mediastinal or wide window gets a different answer from this detector.
+            </p>
+          ) : notRightImage && (
+            <p className="mt-2 text-sm text-muted">
+              Check that you chose the right image type ({MODALITY_INFO[modality].name}) and that the file is the image itself, not a screenshot or photo of a screen.
+            </p>
+          )}
+          {error.requestId && <p className="mt-3 font-mono text-xs text-muted">Request ID: {error.requestId}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {onRetry && !notRightImage && <Button onClick={onRetry}>Try again</Button>}
+            {notRightImage && onOverride && <Button onClick={onOverride}>Analyse anyway (research use only)</Button>}
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-
-

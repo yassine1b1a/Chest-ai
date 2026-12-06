@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ERROR_TITLES, fetchReport, type ApiFailure } from "@/lib/api-client";
 import type { Modality, PredictionResponse, ReportResponse } from "@/lib/contract";
+import { Button, Eyebrow } from "./ui";
 
 type State = { kind: "idle" } | { kind: "loading" } | { kind: "done"; data: ReportResponse } | { kind: "error"; error: ApiFailure };
 
@@ -27,17 +28,18 @@ export function ReportPanel({ modality, file, analysis }: { modality: Modality; 
   };
 
   return (
-    <section aria-label="Written report" className="rounded-lg border border-line p-3 text-sm">
+    <section aria-label="Written report" className="rounded-2xl border border-line p-4 text-sm">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-medium">Written report</h3>
+        <div>
+          <Eyebrow>Optional</Eyebrow>
+          <h3 className="mt-0.5 font-semibold">Written report</h3>
+        </div>
         {state.kind !== "loading" && (
-          <button type="button" onClick={run} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-            {state.kind === "idle" ? "Generate report" : "Regenerate"}
-          </button>
+          <Button onClick={run} icon="flag">{state.kind === "idle" ? "Generate report" : "Regenerate"}</Button>
         )}
       </div>
 
-      {state.kind === "idle" && <p className="mt-2 text-xs text-muted">A short, cautious note for a clinician. It repeats the classifier result and never replaces a diagnosis.</p>}
+      {state.kind === "idle" && <p className="mt-2 text-xs leading-relaxed text-muted">A short, cautious note for a clinician. It repeats the classifier result and never replaces a diagnosis.</p>}
       {state.kind === "loading" && (
         <div role="status" aria-label="Writing report" className="mt-3 space-y-2">
           <div className="skeleton h-3 w-full rounded" />
@@ -59,12 +61,12 @@ export function ReportBody({ data }: { data: { report: ReportResponse["report"];
   const { report } = data;
   const fallback = data.report_warnings.includes("report_fallback");
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-3 space-y-4">
       <p className="text-xs text-muted">
         {report.source === "medgemma" ? `Drafted by ${report.generator} from the image and the classifier result` : "Standard template built from the classifier result"}
         {fallback ? " (the language model's answer was unusable, so the template was used)" : ""}
       </p>
-      <p className="leading-relaxed">{report.summary}</p>
+      <p className="font-display text-xl leading-snug">{report.summary}</p>
       <ReportList title="Observations" items={report.observations} />
       <ReportList title="Limitations" items={report.limitations} />
       <ReportList title="Suggested next steps" items={report.next_steps} />
@@ -75,8 +77,8 @@ export function ReportBody({ data }: { data: { report: ReportResponse["report"];
 function ReportList({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
-      <h4 className="text-xs font-medium uppercase tracking-wide text-muted">{title}</h4>
-      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+      <Eyebrow>{title}</Eyebrow>
+      <ul className="mt-1.5 list-disc space-y-1 pl-5 leading-relaxed">
         {items.map((s) => (
           <li key={s}>{s}</li>
         ))}

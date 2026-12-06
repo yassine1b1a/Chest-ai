@@ -1,39 +1,71 @@
 @import "tailwindcss";
 
-/* Design tokens. Light by default, dark follows the OS. Components use the semantic names only. */
+/*
+  Design tokens. The theme is set on <html data-theme="light|dark"> by a tiny inline script (see layout.tsx) BEFORE first paint,
+  from the saved choice or the OS setting. Without JavaScript the OS setting still applies (media query below). Components use semantic names only.
+*/
 :root {
-  --bg: #f4f7f8;
+  color-scheme: light;
+  --bg: #f3f2ec;
+  --bg-glow: rgba(15, 118, 110, 0.10);
   --surface: #ffffff;
-  --surface-2: #eaf0f2;
-  --line: #d6e0e4;
-  --fg: #0e1a21;
-  --muted: #566873;
-  --accent: #0b6e66;
+  --surface-2: #ebe9e1;
+  --line: #dcd9cd;
+  --fg: #12171b;
+  --muted: #5b6570;
+  --accent: #0c6b64;
   --accent-fg: #ffffff;
-  --accent-soft: #d7f0ec;
-  --warn: #8a4b06;
-  --warn-soft: #fdf0cf;
-  --danger: #a61b1b;
-  --danger-soft: #fde2e2;
-  --ok: #17703a;
+  --accent-soft: #d8ede8;
+  --warn: #85500a;
+  --warn-soft: #faefd2;
+  --danger: #a2242a;
+  --danger-soft: #fbe2df;
+  --ok: #1b7a45;
+  --shadow: 0 1px 2px rgba(18, 23, 27, 0.05), 0 14px 30px -18px rgba(18, 23, 27, 0.22);
+  --grid: rgba(18, 23, 27, 0.045);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a0e11;
+  --bg-glow: rgba(61, 219, 200, 0.09);
+  --surface: #11171c;
+  --surface-2: #19212a;
+  --line: #27323d;
+  --fg: #e8eef2;
+  --muted: #92a0ac;
+  --accent: #3ddbc8;
+  --accent-fg: #04201c;
+  --accent-soft: #0e3833;
+  --warn: #f2c14e;
+  --warn-soft: #302509;
+  --danger: #ff908a;
+  --danger-soft: #381518;
+  --ok: #62db93;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 18px 36px -20px rgba(0, 0, 0, 0.75);
+  --grid: rgba(255, 255, 255, 0.04);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a1115;
-    --surface: #101a20;
-    --surface-2: #16232b;
-    --line: #233440;
-    --fg: #e7eef2;
-    --muted: #96a8b3;
-    --accent: #38d6c4;
-    --accent-fg: #05211e;
-    --accent-soft: #0f3a36;
-    --warn: #f6c453;
-    --warn-soft: #352707;
-    --danger: #f58d8d;
-    --danger-soft: #3a1414;
-    --ok: #5fdc8c;
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #0a0e11;
+    --bg-glow: rgba(61, 219, 200, 0.09);
+    --surface: #11171c;
+    --surface-2: #19212a;
+    --line: #27323d;
+    --fg: #e8eef2;
+    --muted: #92a0ac;
+    --accent: #3ddbc8;
+    --accent-fg: #04201c;
+    --accent-soft: #0e3833;
+    --warn: #f2c14e;
+    --warn-soft: #302509;
+    --danger: #ff908a;
+    --danger-soft: #381518;
+    --ok: #62db93;
+    --shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 18px 36px -20px rgba(0, 0, 0, 0.75);
+    --grid: rgba(255, 255, 255, 0.04);
   }
 }
 
@@ -55,17 +87,79 @@
   --color-ok: var(--ok);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
 }
 
 body {
   background: var(--bg);
   color: var(--fg);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+  position: relative;
+  min-height: 100vh;
+}
+
+/* A faint measurement grid and one soft glow behind the header: depth without clutter. Never interactive, never above content. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 28rem at 50% -8rem, var(--bg-glow), transparent 70%),
+    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 32px,
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 32px 100%;
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
 }
 
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow);
+}
+
+/* The scan frame: corner brackets around the drop area, like a viewport on a workstation. */
+.frame {
+  position: relative;
+  background: var(--surface-2);
+  border-radius: 1rem;
+}
+.frame::before,
+.frame::after,
+.frame > .corner-bl,
+.frame > .corner-br {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--accent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.frame::before { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+.frame::after { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+.frame > .corner-bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+.frame > .corner-br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+
+/* Detector gauge: a track with a threshold tick and a score marker. */
+.gauge-track {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-2) 50%, var(--warn-soft) 50%, var(--warn-soft) 100%);
+  border: 1px solid var(--line);
 }
 
 @keyframes shimmer {
@@ -76,7 +170,35 @@ body {
   background-size: 200% 100%;
   animation: shimmer 1.4s linear infinite;
 }
+
+@keyframes scan {
+  0% { transform: translateY(-10%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(110%); opacity: 0; }
+}
+.scanning::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28%;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--accent) 38%, transparent), transparent);
+  animation: scan 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.rise { animation: rise 0.35s ease-out both; }
+
+details > summary { list-style: none; }
+details > summary::-webkit-details-marker { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .skeleton { animation: none; }
+  .skeleton, .scanning::after, .rise { animation: none; }
   * { transition: none !important; }
 }

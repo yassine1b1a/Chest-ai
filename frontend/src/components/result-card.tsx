@@ -5,7 +5,8 @@ import type { PredictionResponse } from "@/lib/contract";
 import { CT_NORMAL_CAUTION, needsNormalCaution } from "@/lib/evidence";
 import { EvidenceBanner, NeutralNote } from "./evidence-banner";
 import { SubtypeHint } from "./subtype-hint";
-import { DETECTOR_NOT_PROBABILITY, MODALITY_INFO, REVIEW_TEXT, WARNING_TEXT, detectorLine, pct, shortHash } from "@/lib/text";
+import { Button, Chip, Disclosure, Eyebrow, Gauge, Icon } from "./ui";
+import { DETECTOR_NOT_PROBABILITY, MODALITY_INFO, REVIEW_TEXT, WARNING_TEXT, pct, shortHash, signed } from "@/lib/text";
 
 export function ResultCard({ data }: { data: PredictionResponse }) {
   const { prediction: p, model } = data;
@@ -13,6 +14,7 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
   const json = JSON.stringify(data, null, 2);
   const det = data.detector; // present for CT: a raw score, never a probability
   const unreliable = data.input_check.status === "out_of_distribution" || data.input_check.window === "not_lung"; // shown only after an explicit override
+  const flagged = p.label !== "normal";
 
   const copy = async () => {
     try {
@@ -32,34 +34,58 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
 
   return (
     <article aria-label="Analysis result" className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">
-            {MODALITY_INFO[data.modality].name} · {unreliable ? "unreliable output (input check failed)" : det ? "detector result" : "most likely class"}
-          </p>
-          <h2 className={`mt-1 text-2xl font-semibold tracking-tight ${unreliable ? "text-muted line-through decoration-warn/60" : ""}`}>{p.display_name}</h2>
+      <header>
+        <div className="flex flex-wrap items-center gap-2">
+          <Eyebrow>{MODALITY_INFO[data.modality].name} · {det ? "detector result" : "most likely class"}</Eyebrow>
+          {unreliable ? <Chip tone="danger" icon="alert">Unreliable output</Chip> : flagged ? <Chip tone="warn" icon="flag">Flagged</Chip> : <Chip icon="info">Not flagged</Chip>}
         </div>
-        {det ? (
-          <div className="text-right">
-            <p className={`text-xl font-semibold tabular-nums ${unreliable ? "text-muted line-through decoration-warn/60" : ""}`}>{detectorLine(det)}</p>
-            <p className="max-w-xs text-xs text-muted">{unreliable ? "not meaningful for this image" : DETECTOR_NOT_PROBABILITY}</p>
+        <h2 className={`mt-2 font-display text-4xl leading-tight sm:text-[2.6rem] ${unreliable ? "text-muted line-through decoration-danger/60" : ""}`}>{p.display_name}</h2>
+      </header>
+
+      {det ? (
+        <section aria-label="Detector score" className="rounded-2xl border border-line bg-surface-2/60 p-4">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <p className={`font-mono text-2xl font-semibold tabular-nums ${unreliable ? "text-muted line-through" : ""}`}>{signed(det.score)}</p>
+            <p className="text-xs text-muted">{unreliable ? "not meaningful for this image" : DETECTOR_NOT_PROBABILITY}</p>
           </div>
-        ) : (
-          <div className="text-right">
-            <p className={`text-3xl font-semibold tabular-nums ${unreliable ? "text-muted line-through decoration-warn/60" : ""}`}>{pct(p.confidence)}</p>
-            <p className="text-xs text-muted">
-              {unreliable ? "not meaningful for this image" : model.calibrated ? "calibrated confidence" : "uncalibrated confidence"}
-            </p>
+          <Gauge score={det.score} threshold={det.threshold} unreliable={unreliable} />
+        </section>
+      ) : (
+        <section aria-label="Class probabilities" className="rounded-2xl border border-line bg-surface-2/60 p-4">
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <p className={`font-mono text-3xl font-semibold tabular-nums ${unreliable ? "text-muted line-through" : ""}`}>{pct(p.confidence)}</p>
+            <p className="text-xs text-muted">{unreliable ? "not meaningful for this image" : model.calibrated ? "calibrated confidence" : "uncalibrated confidence"}</p>
           </div>
-        )}
+          <ul className="space-y-2.5">
+            {p.probabilities.map((c, i) => (
+              <li key={c.label}>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span className={i === 0 ? "font-medium" : "text-muted"}>{c.display_name}</span>
+                  <span className="font-mono tabular-nums text-muted">{pct(c.probability)}</span>
+                </div>
+                <div role="meter" aria-label={c.display_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.probability * 100)} className="h-2 overflow-hidden rounded-full bg-surface">
+                  <div className={`h-full rounded-full transition-[width] duration-700 ${i === 0 ? "bg-accent" : "bg-muted/45"}`} style={{ width: `${Math.max(c.probability * 100, 0.5)}%` }} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="flex flex-wrap gap-2" aria-label="Input checks">
+        {data.input_check.status === "in_distribution" && <Chip tone="accent" icon="check">Input check passed</Chip>}
+        {data.input_check.status === "out_of_distribution" && <Chip tone="danger" icon="alert">Input check failed</Chip>}
+        {data.input_check.status === "unchecked" && <Chip tone="warn" icon="alert">Input not checked</Chip>}
+        {data.input_check.window === "lung" && <Chip tone="accent" icon="check">Lung window</Chip>}
+        {data.input_check.window === "not_lung" && <Chip tone="danger" icon="alert">Not a lung window</Chip>}
       </div>
 
       {data.subtype !== null && <SubtypeHint subtype={data.subtype} />}
 
       {data.review_recommended ? (
-        <div role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
-          <p className="font-semibold">Human review recommended</p>
-          <ul className="mt-1 list-disc pl-5">
+        <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm text-warn">
+          <p className="flex items-center gap-2 font-semibold"><Icon name="users" className="size-4" /> Human review recommended</p>
+          <ul className="mt-2 list-disc space-y-0.5 pl-6">
             {data.review_reasons.map((r) => (
               <li key={r}>{REVIEW_TEXT[r]}</li>
             ))}
@@ -68,13 +94,14 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
       ) : data.modality === "ct" ? (
         <NeutralNote>No review flag was raised, but a detector score is not a measure of correctness, and this model has been tested on only two outside sources, with weak results on one. A clinician must review every result.</NeutralNote>
       ) : (
-        <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
-          Confidence and class separation are above the review thresholds. A clinician should still review every result.
-        </p>
+        <NeutralNote>Confidence and class separation are above the review thresholds. A clinician should still review every result.</NeutralNote>
       )}
 
       {needsNormalCaution(data.modality, p.label) && (
-        <p role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm font-semibold text-warn">{CT_NORMAL_CAUTION}</p>
+        <p role="alert" className="flex gap-2.5 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm font-semibold leading-relaxed text-warn">
+          <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
+          <span>{CT_NORMAL_CAUTION}</span>
+        </p>
       )}
 
       <EvidenceBanner modalities={[data.modality]} />
@@ -82,33 +109,13 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
       {data.warnings.length > 0 && (
         <ul className="space-y-1 text-sm text-warn">
           {data.warnings.map((w) => (
-            <li key={w}>⚠ {WARNING_TEXT[w]}</li>
+            <li key={w} className="flex gap-2"><Icon name="alert" className="mt-0.5 size-4 shrink-0" />{WARNING_TEXT[w]}</li>
           ))}
         </ul>
       )}
 
-      {!det && (
-        <section aria-label="Class probabilities">
-          <h3 className="mb-2 text-sm font-medium">Class probabilities</h3>
-          <ul className="space-y-2">
-            {p.probabilities.map((c, i) => (
-              <li key={c.label}>
-                <div className="mb-1 flex justify-between text-sm">
-                  <span className={i === 0 ? "font-medium" : "text-muted"}>{c.display_name}</span>
-                  <span className="tabular-nums text-muted">{pct(c.probability)}</span>
-                </div>
-                <div role="meter" aria-label={c.display_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.probability * 100)} className="h-2 overflow-hidden rounded-full bg-surface-2">
-                  <div className={`h-full rounded-full transition-[width] duration-500 ${i === 0 ? "bg-accent" : "bg-muted/50"}`} style={{ width: `${Math.max(c.probability * 100, 0.5)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <details className="rounded-lg border border-line text-sm">
-        <summary className="cursor-pointer select-none px-3 py-2 font-medium">Technical details</summary>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-line px-3 py-3 text-xs">
+      <Disclosure title="Technical details" hint={`v${data.schema_version}`}>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-xs">
           <dt className="text-muted">Model</dt><dd className="font-mono">{model.name}</dd>
           <dt className="text-muted">Weights version</dt><dd className="font-mono">{model.version}</dd>
           {det ? (
@@ -136,23 +143,24 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
               ? "not run"
               : `${data.input_check.status === "in_distribution" ? "passed" : "FAILED"} · distance ${data.input_check.score} (limit ${data.input_check.threshold})`}
           </dd>
+          {data.input_check.window !== "unchecked" && (
+            <>
+              <dt className="text-muted">CT window</dt>
+              <dd className="font-mono">{data.input_check.window === "lung" ? "lung window" : "NOT a lung window"} · probability {data.input_check.window_probability} (limit {data.input_check.window_threshold})</dd>
+            </>
+          )}
           <dt className="text-muted">Latency</dt><dd className="font-mono">{data.latency_ms.toFixed(0)} ms</dd>
           <dt className="text-muted">Request ID</dt><dd className="break-all font-mono">{data.request_id}</dd>
           <dt className="text-muted">Schema</dt><dd className="font-mono">v{data.schema_version}</dd>
         </dl>
-      </details>
+      </Disclosure>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={copy} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-          {copied ? "Copied" : "Copy JSON"}
-        </button>
-        <button type="button" onClick={download} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-          Download JSON
-        </button>
+        <Button onClick={copy} icon="copy">{copied ? "Copied" : "Copy JSON"}</Button>
+        <Button onClick={download} icon="download">Download JSON</Button>
       </div>
 
       <p className="text-xs leading-relaxed text-muted">{data.disclaimer}</p>
     </article>
   );
 }
-

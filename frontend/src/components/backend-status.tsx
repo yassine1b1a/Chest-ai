@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import type { BackendStatus } from "@/lib/contract";
 
 const LOOK = {
-  ok: { dot: "bg-ok", text: "Service online" },
-  degraded: { dot: "bg-warn", text: "Service degraded" },
-  offline: { dot: "bg-danger", text: "Service offline" },
+  ok: { dot: "bg-ok", ring: "bg-ok/40", text: "Online" },
+  degraded: { dot: "bg-warn", ring: "bg-warn/40", text: "Degraded" },
+  offline: { dot: "bg-danger", ring: "bg-danger/40", text: "Offline" },
 } as const;
 
 export function BackendStatusPill() {
@@ -33,9 +33,12 @@ export function BackendStatusPill() {
 
   const look = status ? LOOK[status.state] : null;
   return (
-    <span role="status" aria-live="polite" className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs">
-      <span aria-hidden className={`size-2 rounded-full ${look ? look.dot : "bg-muted"}`} />
-      <span className="text-muted">{look ? look.text : "Checking service…"}</span>
+    <span role="status" aria-live="polite" title={look ? `Analysis service: ${look.text.toLowerCase()}` : "Checking the analysis service"} className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-3 text-xs">
+      <span aria-hidden className="relative grid size-2.5 place-items-center">
+        {look && status?.state === "ok" && <span className={`absolute size-2.5 animate-ping rounded-full ${look.ring}`} />}
+        <span className={`relative size-2 rounded-full ${look ? look.dot : "bg-muted"}`} />
+      </span>
+      <span className="text-muted">{look ? `Service ${look.text.toLowerCase()}` : "Checking…"}</span>
     </span>
   );
 }

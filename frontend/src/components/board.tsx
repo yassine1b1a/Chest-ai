@@ -3,18 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ERROR_TITLES, analyzeCase, type ApiFailure } from "@/lib/api-client";
 import type { AgentOpinion, CaseResponse, Modality } from "@/lib/contract";
-import { AGREEMENT_TEXT, BOARD_REASON_TEXT, DETECTOR_NOT_PROBABILITY, MODALITY_INFO, detectorLine, pct } from "@/lib/text";
+import { AGREEMENT_TEXT, BOARD_REASON_TEXT, DETECTOR_NOT_PROBABILITY, MODALITY_INFO, pct, signed } from "@/lib/text";
 import { validateImageFile } from "@/lib/validate";
 import { CT_NORMAL_CAUTION, needsNormalCaution } from "@/lib/evidence";
 import { Dropzone } from "./dropzone";
 import { EvidenceBanner, NeutralNote } from "./evidence-banner";
 import { ReportBody } from "./report-panel";
 import { SubtypeHint } from "./subtype-hint";
+import { Button, Chip, Disclosure, Eyebrow, Gauge, Icon, type IconName } from "./ui";
 
 type Slot = { file: File | null; previewUrl: string | null; problem: string | null };
 const EMPTY: Slot = { file: null, previewUrl: null, problem: null };
 type Phase = { kind: "idle" } | { kind: "loading" } | { kind: "done"; data: CaseResponse } | { kind: "error"; error: ApiFailure };
 const AGENT_TITLE = { radiology: "Radiology agent", pathology: "Pathology agent" } as const;
+const AGENT_ICON: Record<Modality, IconName> = { ct: "lung", histology: "cells" };
 
 /** Tumor board: a CT image, a histology image, or both. Specialist agents answer separately; the chair builds the consensus with fixed rules. */
 export function Board() {
@@ -72,50 +74,65 @@ export function Board() {
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby="board-heading" className="rounded-2xl border border-line bg-surface p-5">
-        <h2 id="board-heading" className="text-lg font-semibold">Tumor board</h2>
-        <p className="mt-1 text-sm text-muted">
-          Add a CT image, a histology image, or both. Each specialist agent reviews its own image, then the chair combines them with fixed rules. Disagreement is reported, never averaged away.
+      <section aria-labelledby="board-heading" className="card p-5 sm:p-6">
+        <Eyebrow>Step 1</Eyebrow>
+        <h2 id="board-heading" className="mt-1 font-display text-3xl">Tumor board</h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+          Add a CT image, a histology image, or both. Each agent reviews its own image, then the chair combines them with fixed rules. Disagreement is reported, never averaged away.
         </p>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
           {(["ct", "histology"] as const).map((m) => (
             <div key={m}>
-              <p className="mb-2 text-sm font-medium">{AGENT_TITLE[m === "ct" ? "radiology" : "pathology"]} · {MODALITY_INFO[m].name}</p>
-              <Dropzone fileName={slots[m].file?.name ?? null} previewUrl={slots[m].previewUrl} hint={MODALITY_INFO[m].hint} problem={slots[m].problem} disabled={loading} onSelect={onSelect(m)} onClear={onClear(m)} />
+              <p className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Icon name={AGENT_ICON[m]} className="size-[18px] text-accent" />
+                {AGENT_TITLE[m === "ct" ? "radiology" : "pathology"]}
+                <span className="font-normal text-muted">· {MODALITY_INFO[m].name}</span>
+              </p>
+              <Dropzone fileName={slots[m].file?.name ?? null} previewUrl={slots[m].previewUrl} hint={MODALITY_INFO[m].hint} problem={slots[m].problem} disabled={loading} scanning={loading && Boolean(slots[m].file)} onSelect={onSelect(m)} onClear={onClear(m)} />
             </div>
           ))}
         </div>
-        <label className="mt-4 flex items-start gap-2 text-sm">
-          <input type="checkbox" checked={review} disabled={loading} onChange={(e) => setReview(e.target.checked)} className="mt-1" />
+        <label className={`mt-5 flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 text-sm transition ${review ? "border-accent bg-accent-soft" : "border-line hover:border-accent/50"}`}>
+          <input type="checkbox" checked={review} disabled={loading} onChange={(e) => setReview(e.target.checked)} className="mt-1 size-4 accent-[var(--accent)]" />
           <span>
-            Add AI reviewers (text only)
-            <span className="block text-xs text-muted">Language models read a text summary of the results, never an image. They can only comment; they cannot change the result. Needs a provider configured on the server.</span>
+            <span className="font-semibold">Add AI reviewers (text only)</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-muted">They read a text summary, never an image, and can only comment. Needs a language-model provider configured on the server.</span>
           </span>
         </label>
-        <button type="button" onClick={() => run()} disabled={!has || loading} className="mt-4 w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-fg transition-opacity disabled:cursor-not-allowed disabled:opacity-50">
+        <Button variant="primary" onClick={() => run()} disabled={!has || loading} className="mt-4 w-full">
           {loading ? "The board is meeting…" : "Convene the board"}
-        </button>
+        </Button>
       </section>
 
-      <section aria-label="Board result" aria-live="polite" aria-busy={loading} className="rounded-2xl border border-line bg-surface p-5">
+      <section aria-label="Board result" aria-live="polite" aria-busy={loading} className="card p-5 sm:p-6">
         {phase.kind === "idle" && (
-          <div className="space-y-4 py-6">
-            <p className="text-center text-sm text-muted">No case yet. The consensus, each agent&apos;s opinion, quality checks and a written report will appear here.</p>
+          <div className="space-y-5 py-4">
+            <div>
+              <Eyebrow>Step 2</Eyebrow>
+              <h2 className="mt-1 font-display text-3xl">The consensus appears here</h2>
+              <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">The chair&apos;s verdict, each agent&apos;s opinion, quality checks and a written report.</p>
+            </div>
             <EvidenceBanner modalities={[]} />
           </div>
         )}
         {phase.kind === "loading" && (
-          <div role="status" aria-label="Board in session" className="space-y-3">
-            <div className="skeleton h-8 w-72 rounded" />
-            <div className="skeleton h-16 w-full rounded-lg" />
-            <div className="skeleton h-24 w-full rounded-lg" />
+          <div role="status" aria-label="Board in session" className="space-y-4">
+            <div className="skeleton h-3 w-40 rounded" />
+            <div className="skeleton h-12 w-3/5 rounded-lg" />
+            <div className="skeleton h-16 w-full rounded-xl" />
+            <div className="grid gap-3 md:grid-cols-2"><div className="skeleton h-32 rounded-xl" /><div className="skeleton h-32 rounded-xl" /></div>
           </div>
         )}
         {phase.kind === "error" && (
-          <div role="alert" className="rounded-xl border border-danger/40 bg-danger-soft p-4">
-            <p className="font-semibold text-danger">{ERROR_TITLES[phase.error.code]}</p>
-            <p className="mt-1 text-sm">{phase.error.message}</p>
-            {phase.error.requestId && <p className="mt-2 font-mono text-xs text-muted">Request ID: {phase.error.requestId}</p>}
+          <div role="alert" className="rise rounded-2xl border border-danger/40 bg-danger-soft p-5">
+            <div className="flex items-start gap-3">
+              <Icon name="alert" className="mt-0.5 size-6 shrink-0 text-danger" />
+              <div>
+                <p className="font-display text-2xl text-danger">{ERROR_TITLES[phase.error.code]}</p>
+                <p className="mt-2 text-sm leading-relaxed">{phase.error.message}</p>
+                {phase.error.requestId && <p className="mt-3 font-mono text-xs text-muted">Request ID: {phase.error.requestId}</p>}
+              </div>
+            </div>
           </div>
         )}
         {phase.kind === "done" && <CaseView data={phase.data} onOverride={() => run(true)} />}
@@ -130,7 +147,7 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
   const usable = data.opinions.filter((o) => o.status === "ok");
   const usedModalities: Modality[] = (usable.length ? usable : data.opinions).map((o) => o.modality);
   const ctNormal = usable.some((o) => o.analysis && needsNormalCaution(o.modality, o.analysis.prediction.label));
-  const overridable =data.opinions.some((o) => o.status === "rejected" && (o.rejection?.code === "out_of_distribution" || o.rejection?.code === "unsuitable_window"));
+  const overridable = data.opinions.some((o) => o.status === "rejected" && (o.rejection?.code === "out_of_distribution" || o.rejection?.code === "unsuitable_window"));
   const [copied, setCopied] = useState(false);
   const json = JSON.stringify(data, null, 2);
   const copy = async () => {
@@ -142,26 +159,31 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
       /* clipboard unavailable */
     }
   };
+  const counts = { pass: 0, warn: 0, fail: 0 };
+  for (const c of data.quality.checks) counts[c.status] += 1;
 
   return (
-    <article aria-label="Tumor board result" className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <article aria-label="Tumor board result" className="rise space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">Consensus · {AGREEMENT_TEXT[k.agreement]}</p>
-          <h2 className={`mt-1 text-2xl font-semibold tracking-tight ${indeterminate ? "text-warn" : ""}`}>{k.display_name}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <Eyebrow>Consensus</Eyebrow>
+            <Chip tone={k.agreement === "discordant" ? "warn" : "neutral"} icon="users">{AGREEMENT_TEXT[k.agreement]}</Chip>
+          </div>
+          <h2 className={`mt-2 font-display text-4xl leading-tight sm:text-[2.6rem] ${indeterminate ? "text-warn" : ""}`}>{k.display_name}</h2>
         </div>
         {k.confidence !== null && !usedModalities.includes("ct") && (
           <div className="text-right">
-            <p className="text-3xl font-semibold tabular-nums">{pct(k.confidence)}</p>
+            <p className="font-mono text-3xl font-semibold tabular-nums">{pct(k.confidence)}</p>
             <p className="text-xs text-muted">lowest agent confidence</p>
           </div>
         )}
-      </div>
+      </header>
 
       {k.review_required ? (
-        <div role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
-          <p className="font-semibold">Human review required</p>
-          <ul className="mt-1 list-disc pl-5">
+        <div role="alert" className="rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm text-warn">
+          <p className="flex items-center gap-2 font-semibold"><Icon name="users" className="size-4" /> Human review required</p>
+          <ul className="mt-2 list-disc space-y-0.5 pl-6">
             {k.review_reasons.map((r) => (
               <li key={r}>{BOARD_REASON_TEXT[r]}</li>
             ))}
@@ -172,24 +194,21 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
           No review flag was raised, but the CT detector has been tested on only two outside sources, with weak results on one, and its score is not a probability, so agreement is not confirmation. A clinician must review every case.
         </NeutralNote>
       ) : (
-        <p className="rounded-lg bg-accent-soft px-3 py-2 text-sm text-accent">
+        <NeutralNote>
           {k.agreement === "single_source"
             ? "The single usable opinion is above the review thresholds, but there was no second modality to cross-check it. A clinician should still review every case."
             : "The agents agree and are above the review thresholds. A clinician should still review every case."}
-        </p>
+        </NeutralNote>
       )}
 
       {ctNormal && (
-        <p role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm font-semibold text-warn">{CT_NORMAL_CAUTION}</p>
+        <p role="alert" className="flex gap-2.5 rounded-2xl border border-warn/40 bg-warn-soft p-4 text-sm font-semibold leading-relaxed text-warn">
+          <Icon name="alert" className="mt-0.5 size-4 shrink-0" />
+          <span>{CT_NORMAL_CAUTION}</span>
+        </p>
       )}
 
       <EvidenceBanner modalities={usedModalities} />
-
-      <ul className="list-disc space-y-0.5 pl-5 text-sm">
-        {k.rationale.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
 
       <div className="grid gap-4 md:grid-cols-2">
         {data.opinions.map((o) => (
@@ -197,39 +216,43 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
         ))}
       </div>
 
-      {overridable && (
-        <button type="button" onClick={onOverride} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-          Analyse anyway (research use only)
-        </button>
-      )}
+      {overridable && <Button onClick={onOverride}>Analyse anyway (research use only)</Button>}
 
-      <section aria-label="Quality review" className="rounded-lg border border-line p-3 text-sm">
-        <h3 className="font-medium">Quality agent</h3>
-        <ul className="mt-2 space-y-1.5">
+      <Disclosure title="Why the chair decided this" hint={`${k.rationale.length} points`}>
+        <ul className="list-disc space-y-1 pl-5 leading-relaxed">
+          {k.rationale.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      </Disclosure>
+
+      <Disclosure
+        title={<><Icon name="shield" className="size-4" /> Quality agent</>}
+        hint={`${counts.pass} pass · ${counts.warn} warn · ${counts.fail} fail`}
+        defaultOpen={counts.fail > 0}
+      >
+        <ul className="space-y-2">
           {data.quality.checks.map((c) => (
-            <li key={c.name} className="flex gap-2">
-              <span aria-label={c.status} className={`mt-0.5 shrink-0 text-xs font-semibold ${c.status === "pass" ? "text-accent" : c.status === "warn" ? "text-warn" : "text-danger"}`}>
+            <li key={c.name} className="flex gap-2.5">
+              <span aria-label={c.status} className={`mt-0.5 w-11 shrink-0 text-[11px] font-bold tracking-wide ${c.status === "pass" ? "text-accent" : c.status === "warn" ? "text-warn" : "text-danger"}`}>
                 {c.status === "pass" ? "PASS" : c.status === "warn" ? "WARN" : "FAIL"}
               </span>
-              <span>
+              <span className="leading-relaxed">
                 <span className="font-medium">{c.name}</span> <span className="text-muted">{c.detail}</span>
               </span>
             </li>
           ))}
         </ul>
-      </section>
+      </Disclosure>
 
       {data.review && <ReviewPanel review={data.review} />}
 
-      <section aria-label="Case report" className="rounded-lg border border-line p-3 text-sm">
-        <h3 className="font-medium">Case report</h3>
+      <Disclosure title="Case report" hint="written note" defaultOpen>
         <ReportBody data={data} />
-      </section>
+      </Disclosure>
 
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={copy} className="rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:bg-surface-2">
-          {copied ? "Copied" : "Copy JSON"}
-        </button>
+        <Button onClick={copy} icon="copy">{copied ? "Copied" : "Copy JSON"}</Button>
       </div>
       <p className="text-xs leading-relaxed text-muted">{data.disclaimer}</p>
     </article>
@@ -247,23 +270,30 @@ const REVIEW_STATUS_TEXT = {
 
 /** Text-only language-model reviewers. Shown apart from the board result on purpose: they comment, they never decide. */
 function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]> }) {
+  const asked = r.status !== "not_configured";
   return (
-    <section aria-label="AI reviewers" className="rounded-lg border border-dashed border-line p-3 text-sm">
-      <h3 className="font-medium">AI reviewers <span className="font-normal text-muted">(text only, cannot change the result)</span></h3>
-      <p className="mt-1 text-xs text-muted">{REVIEW_STATUS_TEXT[r.status]}{r.model ? ` Model: ${r.model}.` : ""} They saw only the text below, no image. Their points are checked by software (numbers and fields must exist in the evidence; no new diagnoses; no treatment advice), but they are still language-model output: verify before relying on them.</p>
+    <section aria-label="AI reviewers" className="rounded-2xl border border-dashed border-line p-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="font-semibold">AI reviewers</h3>
+        <Chip>text only · cannot change the result</Chip>
+      </div>
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        {REVIEW_STATUS_TEXT[r.status]}{r.model ? ` Model: ${r.model}.` : ""}
+        {asked && " They saw only the text below, no image. Their points are checked by software (numbers and fields must exist in the evidence; no new diagnoses; no treatment advice), but they are still language-model output: verify before relying on them."}
+      </p>
       {r.agents.map((a) => (
-        <div key={a.agent} className="mt-3">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted">{REVIEW_TITLE[a.agent]}</p>
+        <div key={a.agent} className="mt-4">
+          <Eyebrow>{REVIEW_TITLE[a.agent]}</Eyebrow>
           {a.status === "failed" ? (
             <p className="mt-1 text-muted">No accepted answer{a.note ? `: ${a.note}` : "."}</p>
           ) : (
             <>
-              {a.summary && <p className="mt-1">{a.summary}</p>}
-              <ul className="mt-1 space-y-1.5">
+              {a.summary && <p className="mt-1 leading-relaxed">{a.summary}</p>}
+              <ul className="mt-2 space-y-2">
                 {a.items.map((it) => (
-                  <li key={it.text} className="flex gap-2">
-                    <span className={`mt-0.5 shrink-0 text-xs font-semibold ${SEVERITY[it.severity][1]}`}>{SEVERITY[it.severity][0]}</span>
-                    <span>
+                  <li key={it.text} className="flex gap-2.5">
+                    <span className={`mt-0.5 w-14 shrink-0 text-[11px] font-bold tracking-wide ${SEVERITY[it.severity][1]}`}>{SEVERITY[it.severity][0]}</span>
+                    <span className="leading-relaxed">
                       {it.text} <span className="font-mono text-xs text-muted">[{it.cites.join(", ")}]</span>
                     </span>
                   </li>
@@ -273,10 +303,10 @@ function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]
           )}
         </div>
       ))}
-      {r.status !== "not_configured" && (
-        <details className="mt-3 text-xs">
+      {asked && (
+        <details className="mt-4 text-xs">
           <summary className="cursor-pointer text-muted">Exactly what was sent to the model</summary>
-          <pre className="mt-2 max-h-64 overflow-auto rounded bg-surface-2 p-2">{JSON.stringify(r.sent_to_model, null, 2)}</pre>
+          <pre className="mt-2 max-h-64 overflow-auto rounded-lg bg-surface-2 p-3 font-mono">{JSON.stringify(r.sent_to_model, null, 2)}</pre>
         </details>
       )}
     </section>
@@ -284,42 +314,49 @@ function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]
 }
 
 function AgentCard({ opinion: o }: { opinion: AgentOpinion }) {
+  const rejected = o.status === "rejected" && o.rejection;
   return (
-    <section aria-label={AGENT_TITLE[o.agent]} className="rounded-lg border border-line p-3 text-sm">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted">{AGENT_TITLE[o.agent]} · {MODALITY_INFO[o.modality].name}</p>
-      {o.status === "rejected" && o.rejection ? (
-        <div className="mt-2">
-          <p className="font-medium text-danger">Image not usable</p>
-          <p className="mt-1 text-muted">{o.rejection.message}</p>
+    <section aria-label={AGENT_TITLE[o.agent]} className={`rounded-2xl border p-4 text-sm ${rejected ? "border-danger/40 bg-danger-soft" : "border-line bg-surface-2/50"}`}>
+      <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">
+        <Icon name={AGENT_ICON[o.modality]} className="size-4 text-accent" />
+        {AGENT_TITLE[o.agent]} · {MODALITY_INFO[o.modality].name}
+      </p>
+      {rejected && o.rejection ? (
+        <div className="mt-3">
+          <p className="font-display text-2xl text-danger">Image not usable</p>
+          <p className="mt-1 leading-relaxed text-muted">{o.rejection.message}</p>
         </div>
       ) : o.analysis ? (
-        <div className="mt-2 space-y-2">
+        <div className="mt-3 space-y-3">
           {o.analysis.detector ? (
             <div>
-              <p className="text-lg font-semibold">{o.analysis.prediction.display_name}</p>
-              <p className="tabular-nums text-muted">{detectorLine(o.analysis.detector)}</p>
-              <p className="mt-1 text-xs text-muted">{DETECTOR_NOT_PROBABILITY}</p>
-              {o.analysis.subtype !== null && <div className="mt-2"><SubtypeHint subtype={o.analysis.subtype} compact /></div>}
+              <p className="font-display text-2xl leading-tight">{o.analysis.prediction.display_name}</p>
+              <p className="mt-0.5 font-mono tabular-nums text-muted">{signed(o.analysis.detector.score)} <span className="text-xs">vs {o.analysis.detector.threshold}</span></p>
+              <div className="mt-3"><Gauge score={o.analysis.detector.score} threshold={o.analysis.detector.threshold} /></div>
+              <p className="mt-2 text-xs text-muted">{DETECTOR_NOT_PROBABILITY}</p>
+              {o.analysis.subtype !== null && <div className="mt-3"><SubtypeHint subtype={o.analysis.subtype} compact /></div>}
             </div>
           ) : (
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-lg font-semibold">{o.analysis.prediction.display_name}</p>
-              <p className="tabular-nums text-muted">{pct(o.analysis.prediction.confidence)}</p>
-            </div>
+            <>
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="font-display text-2xl leading-tight">{o.analysis.prediction.display_name}</p>
+                <p className="font-mono tabular-nums text-muted">{pct(o.analysis.prediction.confidence)}</p>
+              </div>
+              <ul className="space-y-1.5">
+                {o.analysis.prediction.probabilities.map((c, i) => (
+                  <li key={c.label}>
+                    <div className="flex justify-between text-xs">
+                      <span className={i === 0 ? "font-medium" : "text-muted"}>{c.display_name}</span>
+                      <span className="font-mono tabular-nums text-muted">{pct(c.probability)}</span>
+                    </div>
+                    <div role="meter" aria-label={c.display_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.probability * 100)} className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-surface">
+                      <div className={`h-full rounded-full ${i === 0 ? "bg-accent" : "bg-muted/45"}`} style={{ width: `${Math.max(c.probability * 100, 0.5)}%` }} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
-          {!o.analysis.detector && <ul className="space-y-1">
-            {o.analysis.prediction.probabilities.map((c, i) => (
-              <li key={c.label}>
-                <div className="flex justify-between text-xs">
-                  <span className={i === 0 ? "font-medium" : "text-muted"}>{c.display_name}</span>
-                  <span className="tabular-nums text-muted">{pct(c.probability)}</span>
-                </div>
-                <div role="meter" aria-label={c.display_name} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(c.probability * 100)} className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                  <div className={`h-full rounded-full ${i === 0 ? "bg-accent" : "bg-muted/50"}`} style={{ width: `${Math.max(c.probability * 100, 0.5)}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>}
         </div>
       ) : null}
     </section>

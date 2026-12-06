@@ -1,35 +1,57 @@
 import { BackendStatusPill } from "@/components/backend-status";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Icon } from "@/components/ui";
 import { Workspace } from "@/components/workspace";
+
+const STEPS = ["Add an image", "Run the analysis", "Review the flags"] as const;
 
 export default function Home() {
   return (
     <>
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-line/80 bg-bg/80 backdrop-blur-md">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <span aria-hidden className="grid size-9 place-items-center rounded-lg bg-accent text-accent-fg">
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3v8m0 0c-1.5 1-3 1.5-4.5 1.5C5 12.5 3.5 14 3.5 17c0 2 1 3.5 3 3.5 2.5 0 5.5-2 5.5-6m0-3.5c1.5 1 3 1.5 4.5 1.5 2.5 0 4 1.5 4 4.5 0 2-1 3.5-3 3.5-2.5 0-5.5-2-5.5-6" />
-              </svg>
+            <span aria-hidden className="grid size-10 place-items-center rounded-xl bg-accent text-accent-fg shadow-[0_8px_20px_-10px_var(--accent)]">
+              <Icon name="lung" className="size-6" />
             </span>
-            <div>
-              <h1 className="text-base font-semibold leading-tight">Chest AI</h1>
-              <p className="text-xs text-muted">Lung CT &amp; histology analysis</p>
+            <div className="leading-tight">
+              <p className="text-[15px] font-semibold tracking-tight">Chest AI</p>
+              <p className="text-xs text-muted">Lung CT &amp; histology</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-line px-2.5 py-1 text-xs text-muted sm:inline">Research prototype</span>
+          <div className="flex items-center gap-2">
             <BackendStatusPill />
+            <ThemeToggle />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-10 sm:px-6 sm:pt-14">
+        <section aria-labelledby="hero" className="mb-10 max-w-3xl">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-warn/35 bg-warn-soft px-3 py-1 text-xs font-semibold text-warn">
+            <Icon name="alert" className="size-3.5" /> Research prototype, not a medical device
+          </p>
+          <h1 id="hero" className="font-display text-5xl leading-[1.05] sm:text-6xl">
+            A careful second look <span className="text-accent">at the chest.</span>
+          </h1>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-muted">
+            Flags images for a human to review. It never diagnoses, and every result says how little it has been tested.
+          </p>
+          <ol className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted">
+            {STEPS.map((s, i) => (
+              <li key={s} className="flex items-center gap-2">
+                <span className="grid size-6 place-items-center rounded-full border border-line bg-surface text-xs font-semibold text-fg">{i + 1}</span>
+                {s}
+              </li>
+            ))}
+          </ol>
+        </section>
+
         <Workspace />
       </main>
 
-      <footer className="border-t border-line bg-surface">
-        <p className="mx-auto w-full max-w-6xl px-4 py-4 text-xs leading-relaxed text-muted sm:px-6">
+      <footer className="border-t border-line/80">
+        <p className="mx-auto w-full max-w-6xl px-4 py-5 text-xs leading-relaxed text-muted sm:px-6">
           Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified
           clinician. Uploaded images are analysed in memory and are not stored.
         </p>

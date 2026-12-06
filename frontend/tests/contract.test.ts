@@ -122,10 +122,57 @@ describe("tumor board contract", () => {
   });
 });
 
-describe("CT detector block (schema 1.5)", () => {
+describe("CT subtype hint (schema 1.6)", () => {
+  type Mut = (r: Record<string, any>) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const ok = (base: unknown, mut: Mut) => {
+    const c = structuredClone(base) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    mut(c);
+    return PredictionResponseSchema.safeParse(c).success;
+  };
+
+  it("accepts the real subtype from a malignant CT, also inside a case", () => {
+    const r = PredictionResponseSchema.parse(ct);
+    expect(r.subtype).not.toBeNull();
+    expect(r.subtype?.validation).toBe("in_dataset_only");
+    expect(r.subtype?.probabilities).toHaveLength(3);
+    expect(r.subtype?.label).toBe(r.subtype?.probabilities[0].label);
+    const single = CaseResponseSchema.parse(caseSingle);
+    expect(single.opinions[0].analysis?.subtype).not.toBeNull();
+  });
+  it("is null for a normal CT and for histology", () => {
+    expect(PredictionResponseSchema.parse(inDist).subtype).toBeNull();
+    expect(PredictionResponseSchema.parse(hist).subtype).toBeNull();
+  });
+  it("requires the key (nullable, not optional) and is strict", () => {
+    expect(ok(ct, (r) => { delete r.subtype; })).toBe(false);
+    expect(ok(ct, (r) => { r.subtype = null; })).toBe(true);
+    expect(ok(ct, (r) => { r.subtype.extra = 1; })).toBe(false);
+    expect(ok(ct, (r) => { r.subtype.probabilities[0].extra = 1; })).toBe(false);
+    expect(ok(ct, (r) => { r.subtype.validation = "external"; })).toBe(false);
+  });
+  it("rejects each violated invariant", () => {
+    expect(ok(ct, (r) => { r.subtype.probabilities[0].probability = 0.5; })).toBe(false); // sum != 1
+    expect(ok(ct, (r) => { r.subtype.probabilities.reverse(); })).toBe(false); // not sorted descending (and label not top)
+    expect(ok(ct, (r) => { r.subtype.probabilities[1].label = r.subtype.probabilities[0].label; })).toBe(false); // duplicate types
+    expect(ok(ct, (r) => { r.subtype.probabilities[2].label = "malignant"; })).toBe(false); // not one of the three types
+    expect(ok(ct, (r) => { r.subtype.probabilities.pop(); })).toBe(false); // not exactly three
+    expect(ok(ct, (r) => { r.subtype.label = r.subtype.probabilities[1].label; })).toBe(false); // label is not the top one
+    expect(ok(ct, (r) => { r.subtype.temperature = 0; })).toBe(false);
+    expect(ok(ct, (r) => { r.subtype.provisional = "yes"; })).toBe(false);
+  });
+  it("is only allowed on a malignant CT with a detector", () => {
+    const sub = structuredClone(ct.subtype);
+    expect(ok(inDist, (r) => { r.subtype = structuredClone(sub); })).toBe(false); // normal CT
+    expect(ok(hist, (r) => { r.subtype = structuredClone(sub); })).toBe(false); // histology
+    expect(ok(ct, (r) => { r.detector = null; })).toBe(false); // no detector
+    expect(ok(ct, (r) => { r.prediction.label = "normal"; })).toBe(false);
+  });
+});
+
+describe("CT detector block (schema 1.5+)", () => {
   it("is present for CT and null for histology", () => {
     const c = PredictionResponseSchema.parse(ct);
-    expect(c.schema_version).toBe("1.5");
+    expect(c.schema_version).toBe("1.7");
     expect(c.detector).toMatchObject({ kind: "linear_score", threshold: 0 });
     expect(c.model.calibrated).toBe(false);
     expect(PredictionResponseSchema.parse(hist).detector).toBeNull();
@@ -147,5 +194,44 @@ describe("CT detector block (schema 1.5)", () => {
     expect(withLabel("malignant")).toBe(true);
     expect(withLabel("normal")).toBe(true);
     expect(withLabel("benign")).toBe(false);
+  });
+});
+// Review fixtures: real backend responses whose language model was a SCRIPTED fake (no provider was called); they prove the contract, not model quality.
+import withReview from "./fixtures/case_with_review.json";
+import reviewPartial from "./fixtures/case_review_partial.json";
+import reviewNone from "./fixtures/case_review_not_configured.json";
+
+describe("text-only AI reviewers (schema 1.7)", () => {
+  it("accepts ok, partial and not_configured reviews, and a case without one", () => {
+    expect(CaseResponseSchema.parse(withReview).review?.status).toBe("ok");
+    expect(CaseResponseSchema.parse(reviewPartial).review?.status).toBe("partial");
+    expect(CaseResponseSchema.parse(reviewNone).review?.status).toBe("not_configured");
+    expect(CaseResponseSchema.parse(caseSingle).review ?? null).toBeNull();
+  });
+  it("always says text-only and cannot-change-result", () => {
+    const r = CaseResponseSchema.parse(withReview).review!;
+    expect(r.text_only).toBe(true);
+    expect(r.cannot_change_result).toBe(true);
+    for (const flag of ["text_only", "cannot_change_result"] as const) {
+      const bad = clone(withReview) as { review: Record<string, unknown> };
+      bad.review[flag] = false;
+      expect(CaseResponseSchema.safeParse(bad).success).toBe(false);
+    }
+  });
+  it("rejects inconsistent or loose reviews", () => {
+    const mut = (f: (r: { status: string; agents: { status: string; items: unknown[]; note?: string | null }[]; [k: string]: unknown }) => void) => {
+      const c = clone(withReview) as unknown as { review: Parameters<typeof f>[0] };
+      f(c.review);
+      return CaseResponseSchema.safeParse(c).success;
+    };
+    expect(mut((r) => { r.status = "unavailable"; })).toBe(false); // agents are ok
+    expect(mut((r) => { r.surprise = 1; })).toBe(false); // strict
+    expect(mut((r) => { r.agents[0].items = []; r.agents[0].status = "failed"; })).toBe(false); // failed needs a note and makes status ok inconsistent
+    expect(mut((r) => { r.status = "not_configured"; })).toBe(false); // agents present
+  });
+  it("the partial fixture shows a failed reviewer with a note and no items", () => {
+    const a = CaseResponseSchema.parse(reviewPartial).review!.agents.find((x) => x.status === "failed")!;
+    expect(a.items).toEqual([]);
+    expect(a.note).toBeTruthy();
   });
 });

@@ -57,6 +57,11 @@ class Settings:
     medgemma_token: str = field(default="", repr=False)  # secret: never logged, never returned
     medgemma_model: str = "google/medgemma-4b-it"
     report_timeout: float = 45.0
+    # TEXT-ONLY language-model reviewers of a tumor-board case (auditor / skeptic / chair). Off unless CHEST_LLM_URL is set. They never receive an image.
+    llm_url: str = ""                 # chat-completions URL of the provider you choose (https, or http only for localhost)
+    llm_token: str = field(default="", repr=False)   # secret: never logged, never returned
+    llm_model: str = ""               # required when llm_url is set
+    llm_timeout: float = 60.0         # per call; a case makes up to 3 calls (+ one repair retry each)
     api_key: str = field(default="", repr=False)  # when set, every /v1/* call must send it as X-API-Key (private deployments)
     rate_limit_per_min: int = 60                   # per client IP, /v1/* only; 0 disables
 
@@ -76,6 +81,10 @@ def load_settings() -> Settings:
         medgemma_token=env.get("CHEST_MEDGEMMA_TOKEN", "").strip(),
         medgemma_model=env.get("CHEST_MEDGEMMA_MODEL", "google/medgemma-4b-it").strip(),
         report_timeout=float(env.get("CHEST_REPORT_TIMEOUT", "45")),
+        llm_url=env.get("CHEST_LLM_URL", "").strip(),
+        llm_token=env.get("CHEST_LLM_TOKEN", "").strip(),
+        llm_model=env.get("CHEST_LLM_MODEL", "").strip(),
+        llm_timeout=float(env.get("CHEST_LLM_TIMEOUT", "60")),
         api_key=env.get("CHEST_API_KEY", "").strip(),
         rate_limit_per_min=int(env.get("CHEST_RATE_LIMIT_PER_MIN", "60")),
     )

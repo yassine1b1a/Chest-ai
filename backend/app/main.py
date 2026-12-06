@@ -19,6 +19,8 @@ from .errors import ApiError
 from .inference import ModelRegistry, Registry, make_prediction
 from .preprocess import decode_image, load_texture_limits, texture_score
 from .agents import AGENT_FOR, CaseContext, build_consensus, quality_review
+from .board_review import not_configured_review, run_review
+from .llm import LlmClient, build_llm
 from .report import ReportError, Reporter, TemplateReporter, build_reporter
 from .security import RateLimiter, key_matches
 from .schemas import (AgentOpinion, CaseResponse, DISCLAIMER, ErrorDetail, ErrorResponse, HealthResponse, ImageInfo, Modality, ModelsResponse,
@@ -33,10 +35,12 @@ def _error(request: Request, code: str, message: str, status: int) -> JSONRespon
     return JSONResponse(status_code=status, content=body.model_dump())
 
 
-def create_app(registry: Registry | None = None, settings: Settings | None = None, reporter: Reporter | None = None) -> FastAPI:
-    """Pass a `registry` to skip loading real weights, and a `reporter` to replace the configured report generator (used by tests)."""
+def create_app(registry: Registry | None = None, settings: Settings | None = None, reporter: Reporter | None = None, llm: LlmClient | None = None) -> FastAPI:
+    """Pass a `registry` to skip loading real weights, a `reporter` to replace the configured report generator, and an `llm` to replace the configured
+    text-only reviewer model (used by tests)."""
     settings = settings or load_settings()
     reporter = reporter or build_reporter(settings)  # fails fast on a bad CHEST_REPORT_BACKEND / MedGemma configuration
+    llm = llm or build_llm(settings)                 # None unless CHEST_LLM_URL is set; fails fast on a bad configuration
     fallback_reporter = TemplateReporter()
     texture_limits = load_texture_limits(settings.models_dir)
 
@@ -143,7 +147,7 @@ def create_app(registry: Registry | None = None, settings: Settings | None = Non
         resp = PredictionResponse(
             request_id=request.state.request_id, modality=modality, model=info,
             image=ImageInfo(width=image.width, height=image.height, sha256=hashlib.sha256(data).hexdigest()),
-            input_check=inf.input_check, prediction=prediction, detector=inf.detector, review_recommended=bool(reasons), review_reasons=reasons,
+            input_check=inf.input_check, prediction=prediction, detector=inf.detector, subtype=inf.subtype, review_recommended=bool(reasons), review_reasons=reasons,
             warnings=warnings,
             latency_ms=round((time.perf_counter() - t0) * 1000, 2), disclaimer=DISCLAIMER,
         )
@@ -169,9 +173,10 @@ def create_app(registry: Registry | None = None, settings: Settings | None = Non
                               report_latency_ms=round((time.perf_counter() - t0) * 1000, 2))
 
     @app.post("/v1/case", response_model=CaseResponse)
-    def case(request: Request, ct: UploadFile | None = File(None), histology: UploadFile | None = File(None), allow_ood: bool = False):
+    def case(request: Request, ct: UploadFile | None = File(None), histology: UploadFile | None = File(None), allow_ood: bool = False, review: bool = False):
         """Tumor board: a CT image, a histology image, or both. Each specialist agent runs its classifier behind the usual guards (a rejected
-        image only silences that agent); the chair builds a consensus with fixed rules; the reporter writes the case report."""
+        image only silences that agent); the chair builds a consensus with fixed rules; the reporter writes the case report.
+        `review=true` adds TEXT-ONLY language-model reviewers (auditor, skeptic, chair) that see the evidence packet, never an image, and cannot change the result."""
         t0 = time.perf_counter()
         uploads = {m: f for m, f in (("ct", ct), ("histology", histology)) if f is not None and f.filename != ""}
         if not uploads:
@@ -199,8 +204,11 @@ def create_app(registry: Registry | None = None, settings: Settings | None = Non
         except ReportError as e:
             log.warning("report generator %s failed on a case (%s); using template req=%s", reporter.name, e, request.state.request_id)
             rep, warnings = fallback_reporter.generate_case(ctx), ["report_fallback"]
+        board_review = None
+        if review:   # opt-in: the caller decides to spend the calls and to send the (text-only) packet to the configured provider
+            board_review = run_review(ctx, llm) if llm is not None else not_configured_review()
         return CaseResponse(request_id=request.state.request_id, opinions=opinions, quality=ctx.quality, consensus=ctx.consensus, report=rep,
-                            report_warnings=warnings, latency_ms=round((time.perf_counter() - t0) * 1000, 2))
+                            report_warnings=warnings, review=board_review, latency_ms=round((time.perf_counter() - t0) * 1000, 2))
 
     return app
 

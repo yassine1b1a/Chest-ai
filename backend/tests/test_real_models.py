@@ -120,6 +120,67 @@ def test_ct_embedding_parity_with_the_training_reference():
         assert best >= 0.999, f"{p.name}: best cosine similarity {best:.5f} < 0.999 (embedding recipe drifted from training)"
 
 
+# ---------------------------------------------------------------- optional CT subtype hint
+_subtype_present = all((DEFAULT_MODELS_DIR / n).exists() for n in ("dino_subtype_ct.npz", "dino_subtype_ct.json"))
+needs_subtype = pytest.mark.skipif(not _subtype_present, reason="models/dino_subtype_ct.* not present (the subtype head is optional)")
+
+
+@needs_subtype
+def test_the_real_registry_loads_the_subtype_head(registry):
+    from app.dino import CANCER_TYPES, SubtypeHead
+    sub = registry._b["ct"].detector.subtype
+    assert isinstance(sub, SubtypeHead) and sub.classes == CANCER_TYPES
+    assert sub.coef.shape == (3, EMBED_DIM) and sub.temperature > 0
+    meta = json.loads((DEFAULT_MODELS_DIR / "dino_subtype_ct.json").read_text(encoding="utf-8"))
+    assert sub.provisional is bool(meta.get("provisional", False)) and sub.temperature == pytest.approx(float(meta.get("temperature", 1.0)))
+
+
+@needs_subtype
+def test_real_ct_inference_gives_a_valid_hint_only_when_flagged(registry):
+    from app.schemas import SubtypeInfo
+    det = registry._b["ct"].detector
+    flagged = None
+    for seed in range(40):      # noise is far from a CT, but the linear score still lands on both sides of the threshold for some inputs
+        im = _noise(seed, size=(224, 224))
+        inf = registry.infer("ct", im)
+        if inf.detector.score > inf.detector.threshold:
+            flagged = (im, inf)
+            break
+        assert inf.subtype is None                               # not flagged -> never a hint
+    if flagged is None:   # no noise image was flagged naturally: lower ONLY the threshold of a copy, keeping the real encoder and real subtype head
+        import dataclasses
+        from app.dino import DetectorArtifacts, DinoDetector
+        from app.inference import _Bundle
+        art = DetectorArtifacts(dataclasses.replace(det.head, threshold=-1e6), det.guard, det.meta, det.version)
+        low = ModelRegistry({"ct": _Bundle(info=registry.info("ct"), ood=det.guard, detector=DinoDetector(det.embed, art, det.encoder_revision, det.subtype))})
+        im = _noise(0, size=(224, 224))
+        flagged = (im, low.infer("ct", im))
+        registry = low
+    im, inf = flagged
+    assert isinstance(inf.subtype, SubtypeInfo)
+    ps = [c.probability for c in inf.subtype.probabilities]
+    assert sum(ps) == pytest.approx(1.0, abs=1e-6) and ps == sorted(ps, reverse=True) and inf.subtype.label == inf.subtype.probabilities[0].label
+    assert inf.subtype.provisional is det.subtype.provisional and inf.subtype.temperature == det.subtype.temperature
+    again = registry.infer("ct", im)
+    assert again.subtype is not None and again.subtype.label == inf.subtype.label       # deterministic
+
+
+def test_the_registry_works_without_the_subtype_files(tmp_path):
+    """The subtype head is optional: with no files the loader returns None, and a registry built from a models dir that lacks them has no hint."""
+    from app.dino import load_subtype
+    assert load_subtype(tmp_path) is None
+    if _subtype_present:
+        import shutil
+        # cheap copy: the detector head + pinned encoder are needed, the (large) histology weights are not, so build only the CT bundle
+        for n in ("dino_head_ct.npz", "dino_head_ct.json"):
+            shutil.copy(DEFAULT_MODELS_DIR / n, tmp_path / n)
+        bundle = ModelRegistry._load_ct(Settings(models_dir=tmp_path, dino_path=str(DEFAULT_MODELS_DIR / "dinov2-base")))
+        assert bundle.detector.subtype is None
+        reg = ModelRegistry({"ct": bundle})
+        inf = reg.infer("ct", _noise(0, size=(224, 224)))
+        assert inf.subtype is None and inf.detector is not None
+
+
 # ---------------------------------------------------------------- histology (EfficientNet) stays
 def test_histology_feature_split_matches_standard_forward(registry):
     """infer() keeps the pooled features by splitting forward(); it must equal the model's own forward()."""

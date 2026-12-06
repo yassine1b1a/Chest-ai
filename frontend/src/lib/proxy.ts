@@ -93,5 +93,8 @@ export async function proxyCase(req: NextRequest, schema: ZodType, timeoutMs: nu
     form.set(key, checked.file, checked.file.name);
   }
   if (![...form.keys()].length) return errorResponse("invalid_request", "Send at least one image: `ct` and/or `histology`.", 422, requestId);
-  return forward(`/v1/case${ood(req)}`, form, requestId, schema, timeoutMs);
+  const q = new URLSearchParams();
+  if (ood(req)) q.set("allow_ood", "true");
+  if (req.nextUrl.searchParams.get("review") === "1") q.set("review", "true"); // explicit opt-in: text-only reviewers
+  return forward(`/v1/case${q.size ? `?${q}` : ""}`, form, requestId, schema, timeoutMs);
 }

@@ -1,7 +1,7 @@
 import type { Consensus, Modality, PredictionResponse } from "./contract";
 
 export const MODALITY_INFO: Record<Modality, { name: string; blurb: string; hint: string }> = {
-  ct: { name: "Chest CT", blurb: "Malignant vs normal", hint: "A single axial chest CT slice (PNG or JPEG). Checked for malignancy: no tumor type is given." },
+  ct: { name: "Chest CT", blurb: "Malignant vs normal", hint: "A single axial chest CT slice (PNG or JPEG). Checked for malignancy; a flagged slice may also get a tumor-type hint, which is not a diagnosis." },
   histology: { name: "Histology", blurb: "3 classes", hint: "An H&E-stained lung tissue patch (PNG or JPEG)." },
 };
 
@@ -35,7 +35,28 @@ export const detectorLine = (d: { score: number; threshold: number }) =>
 export const DETECTOR_NOT_PROBABILITY = "This score is not a probability and not a confidence percentage; higher means more suspicious.";
 export const signed = (v: number, digits = 1) => `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(digits)}`;
 
-export const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
+export const SUBTYPE_TITLE = "Subtype hint (not validated outside its dataset)";
+export const SUBTYPE_PROVISIONAL = "provisional head, trained on a small local sample";
+
+const ORDINALS = ["1st", "2nd", "3rd"] as const;
+export type RankedType = { rank: (typeof ORDINALS)[number]; label: string; name: string; bar: number };
+
+/**
+ * Subtype types as a ranked list for display. Probabilities from the head are extreme (1.00 / 0.00) and are not a confidence, so only
+ * the order and a bar relative to the top entry are shown: never a number.
+ */
+export function rankSubtype(s: { probabilities: readonly { label: string; display_name: string; probability: number }[] }): RankedType[] {
+  const sorted = [...s.probabilities].sort((a, b) => b.probability - a.probability).slice(0, 3);
+  const top = sorted[0]?.probability ?? 0;
+  return sorted.map((c, i) => ({
+    rank: ORDINALS[i],
+    label: c.label,
+    name: c.display_name,
+    bar: top > 0 ? Math.min(1, Math.max(c.probability / top, 0.03)) : 0.03,
+  }));
+}
+
+export const pct =(p: number) => `${(p * 100).toFixed(1)}%`;
 export const shortHash = (h: string) => `${h.slice(0, 8)}…${h.slice(-6)}`;
 
 

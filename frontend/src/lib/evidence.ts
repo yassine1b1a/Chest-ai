@@ -11,6 +11,7 @@ export const EVIDENCE = {
     sensitivity: 0.91, // share of malignant slices flagged (measured 0.907)
     specificity: 0.76, // share of normal slices cleared (measured 0.760)
     auc: 0.93, // measured 0.929; optimistic 95% CI 0.90-0.96; 0.50 = chance
+    subtypeInDatasetMacroF1: null as number | null, // null = not measured yet: no number appears in the text
   },
   histology: { dataset: "LC25000", externallyValidated: false },
 } as const;
@@ -28,6 +29,21 @@ export const CT_EVIDENCE_DETAIL =
   `CT detector: ${p0(e.sensitivity)} sensitivity, ${p0(e.specificity)} specificity, AUC ${e.auc.toFixed(2)} on ${e.externalSlices} ` +
   `${e.externalDataset} slices from another hospital (${EVIDENCE.date}), trained on Kaggle only. One outside source (about ${e.externalCases} cases): ` +
   `roughly 1 in 4 normal slices is flagged. Research use only.`;
+
+/** Backend ct_subtype_short. */
+export const CT_SUBTYPE_SHORT =
+  "CT subtype hint (adenocarcinoma / large cell / squamous): checked only inside the Kaggle dataset, never on another hospital. " +
+  "In a small local test it mostly guessed adenocarcinoma on slices unlike its training data. A hint, not a diagnosis; histology gives the type.";
+
+/** Backend ct_subtype_detail (macro-F1 is mentioned only when measured). */
+export function ctSubtypeDetail(macroF1: number | null = e.subtypeInDatasetMacroF1): string {
+  const measured = macroF1 === null ? "" : ` (macro-F1 ${macroF1.toFixed(2)}, optimistic)`;
+  return (
+    `CT subtype hint, checked only inside the Kaggle dataset${measured}. In a small local test it caught large cell slices ~80% of the time with ` +
+    "look-alikes in training but under 10% without (it defaulted to adenocarcinoma). Accuracy elsewhere unknown; histology gives the type."
+  );
+}
+export const CT_SUBTYPE_DETAIL = ctSubtypeDetail();
 
 /** Backend histology_detail. */
 export const HISTOLOGY_EVIDENCE_TEXT =

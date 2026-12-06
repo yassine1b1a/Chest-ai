@@ -96,13 +96,15 @@ def _good_payload(client):
     return r.json()
 
 
-def test_schema_version_is_1_5_everywhere(client):
-    assert SCHEMA_VERSION == "1.5"
+def test_schema_version_is_1_6_everywhere(client):
+    assert SCHEMA_VERSION == "1.7"
     body = _good_payload(client)
-    assert body["schema_version"] == "1.5" and client.get("/health").json()["schema_version"] == "1.5"
-    assert client.get("/v1/models").json()["schema_version"] == "1.5"
-    with pytest.raises(ValidationError):
-        PredictionResponse.model_validate({**body, "schema_version": "1.4"})
+    assert body["schema_version"] == SCHEMA_VERSION and client.get("/health").json()["schema_version"] == SCHEMA_VERSION
+    assert client.get("/v1/models").json()["schema_version"] == SCHEMA_VERSION
+    assert body["subtype"] is None
+    for old in ("1.4", "1.5"):
+        with pytest.raises(ValidationError):
+            PredictionResponse.model_validate({**body, "schema_version": old})
 
 
 def test_ct_response_carries_a_detector_block_and_histology_has_null(client):

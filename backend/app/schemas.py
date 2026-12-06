@@ -4,11 +4,11 @@ Bump SCHEMA_VERSION on any breaking change; the frontend should check it.
 """
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-SCHEMA_VERSION = "1.5"  # 1.1: input_check (OOD guard); 1.2: no_image_detail; 1.3: /v1/report + Report; 1.4: /v1/case (tumor board) + no_usable_input; 1.5: CT = malignant-vs-normal detector (label "malignant", `detector` block)
+SCHEMA_VERSION = "1.7"  # 1.7: optional text-only LLM `review` of a tumor-board case (auditor / skeptic / chair); 1.6: optional CT `subtype` hint (3 cancer types, not validated outside its dataset); 1.1: input_check (OOD guard); 1.2: no_image_detail; 1.3: /v1/report + Report; 1.4: /v1/case (tumor board) + no_usable_input; 1.5: CT = malignant-vs-normal detector (label "malignant", `detector` block)
 
 Modality = Literal["ct", "histology"]
 CanonicalLabel = Literal["adenocarcinoma", "large_cell_carcinoma", "malignant", "normal", "squamous_cell_carcinoma"]  # "malignant" = the CT detector's positive class
@@ -102,8 +102,34 @@ class DetectorInfo(Strict):
     threshold: float
 
 
+CancerType = Literal["adenocarcinoma", "large_cell_carcinoma", "squamous_cell_carcinoma"]
+
+
+class SubtypeInfo(Strict):
+    """Which of the three cancer types of the Kaggle CT dataset the slice resembles. Only given when the detector flags malignancy.
+    NOT validated outside that dataset (no outside-hospital data with subtype labels exists in this project): a hint, never a diagnosis.
+    The probabilities are temperature-scaled on in-dataset out-of-fold predictions only, so they are optimistic for any other source."""
+    label: CancerType
+    display_name: str
+    probabilities: list[ClassProbability] = Field(min_length=3, max_length=3)
+    validation: Literal["in_dataset_only"] = "in_dataset_only"
+    provisional: bool = Field(description="true when the head was trained on a small local sample instead of the full dataset export")
+    temperature: float = Field(gt=0.0)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "SubtypeInfo":
+        ps = [p.probability for p in self.probabilities]
+        if abs(sum(ps) - 1.0) > 1e-3 or ps != sorted(ps, reverse=True):
+            raise ValueError("subtype probabilities must sum to 1 and be sorted in descending order")
+        if {p.label for p in self.probabilities} != {"adenocarcinoma", "large_cell_carcinoma", "squamous_cell_carcinoma"}:
+            raise ValueError("subtype probabilities must cover exactly the three cancer types")
+        if self.probabilities[0].label != self.label:
+            raise ValueError("label must be the top subtype probability")
+        return self
+
+
 class PredictionResponse(Strict):
-    schema_version: Literal["1.5"] = "1.5"
+    schema_version: Literal["1.7"] = "1.7"
     request_id: str
     modality: Modality
     model: ModelInfo
@@ -111,11 +137,18 @@ class PredictionResponse(Strict):
     input_check: InputCheck
     prediction: Prediction
     detector: DetectorInfo | None = None
+    subtype: SubtypeInfo | None = None   # CT only, and only when the detector flagged malignancy
     review_recommended: bool
     review_reasons: list[ReviewReason]
     warnings: list[WarningCode]
     latency_ms: float = Field(ge=0.0)
     disclaimer: str = DISCLAIMER
+
+    @model_validator(mode="after")
+    def _subtype_only_when_malignant(self) -> "PredictionResponse":
+        if self.subtype is not None and not (self.detector is not None and self.prediction.label == "malignant"):
+            raise ValueError("a subtype hint exists only for a CT result that the detector flagged as malignant")
+        return self
 
 
 class ErrorDetail(Strict):
@@ -124,19 +157,19 @@ class ErrorDetail(Strict):
 
 
 class ErrorResponse(Strict):
-    schema_version: Literal["1.5"] = "1.5"
+    schema_version: Literal["1.7"] = "1.7"
     request_id: str | None = None
     error: ErrorDetail
 
 
 class HealthResponse(Strict):
-    schema_version: Literal["1.5"] = "1.5"
+    schema_version: Literal["1.7"] = "1.7"
     status: Literal["ok", "degraded"]
     models_loaded: list[Modality]
 
 
 class ModelsResponse(Strict):
-    schema_version: Literal["1.5"] = "1.5"
+    schema_version: Literal["1.7"] = "1.7"
     models: list[ModelInfo]
 
 # ---- report (schema 1.3)
@@ -157,7 +190,7 @@ class Report(Strict):
 
 
 class ReportResponse(Strict):
-    schema_version: Literal["1.5"] = "1.5"
+    schema_version: Literal["1.7"] = "1.7"
     request_id: str
     analysis: PredictionResponse
     report: Report
@@ -219,14 +252,74 @@ class Consensus(Strict):
         return self
 
 
+ReviewAgentName = Literal["auditor", "skeptic", "chair"]
+ReviewSeverity = Literal["info", "warn", "critical"]
+ReviewStatus = Literal["ok", "partial", "unavailable", "not_configured"]
+Cite = Annotated[str, StringConstraints(min_length=3, max_length=80)]
+
+
+class ReviewItem(Strict):
+    """One point from a language-model reviewer. It must cite the evidence-packet fields it is based on (each path is checked to exist)."""
+    severity: ReviewSeverity
+    text: Line
+    cites: list[Cite] = Field(min_length=1, max_length=4)
+
+
+class AgentReview(Strict):
+    agent: ReviewAgentName
+    status: Literal["ok", "failed"]
+    items: list[ReviewItem] = Field(max_length=6)
+    summary: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=500)] | None = None   # chair only
+    note: Annotated[str, StringConstraints(max_length=200)] | None = None                                              # why it failed
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "AgentReview":
+        if self.status == "failed" and (self.items or self.summary is not None or not self.note):
+            raise ValueError("a failed reviewer has no items or summary and says why")
+        if self.status == "ok" and self.note is not None:
+            raise ValueError("an ok reviewer has no failure note")
+        if self.summary is not None and self.agent != "chair":
+            raise ValueError("only the chair writes a summary")
+        if self.agent == "chair" and self.status == "ok" and self.summary is None:
+            raise ValueError("the chair's review needs a summary")
+        return self
+
+
+class BoardReview(Strict):
+    """Optional review of a tumor-board case by language-model agents. TEXT ONLY: they receive `sent_to_model` (scores, labels, flags, validation text), never an
+    image, filename or patient data. They run AFTER the deterministic board and cannot change its opinions, quality checks, consensus or report."""
+    status: ReviewStatus
+    model: str = Field(max_length=80)
+    text_only: Literal[True] = True
+    cannot_change_result: Literal[True] = True
+    sent_to_model: dict[str, Any]
+    agents: list[AgentReview] = Field(max_length=3)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "BoardReview":
+        oks = [a.status == "ok" for a in self.agents]
+        if len({a.agent for a in self.agents}) != len(self.agents):
+            raise ValueError("duplicate reviewer")
+        if self.status == "not_configured" and (self.agents or self.sent_to_model):
+            raise ValueError("not_configured means nothing was sent and nobody reviewed")
+        if self.status == "ok" and not (len(oks) == 3 and all(oks)):
+            raise ValueError("status ok needs all three reviewers ok")
+        if self.status == "partial" and not (any(oks) and not all(oks)):
+            raise ValueError("status partial needs some, but not all, reviewers ok")
+        if self.status == "unavailable" and any(oks):
+            raise ValueError("status unavailable means no reviewer succeeded")
+        return self
+
+
 class CaseResponse(Strict):
-    schema_version: Literal["1.5"] = "1.5"
+    schema_version: Literal["1.7"] = "1.7"
     request_id: str
     opinions: list[AgentOpinion] = Field(min_length=1, max_length=2)
     quality: QualityReview
     consensus: Consensus
     report: Report
     report_warnings: list[ReportWarning]
+    review: BoardReview | None = None     # only when requested (?review=true)
     latency_ms: float = Field(ge=0.0)
     disclaimer: str = DISCLAIMER
 

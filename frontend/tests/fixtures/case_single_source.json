@@ -1,14 +1,14 @@
 {
-  "schema_version": "1.5",
-  "request_id": "f029cb39d5234c27a5afefbc541b4d68",
+  "schema_version": "1.7",
+  "request_id": "d3dc3f987a5a4db5b17762ccc458bd5f",
   "opinions": [
     {
       "agent": "radiology",
       "modality": "ct",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.5",
-        "request_id": "f029cb39d5234c27a5afefbc541b4d68",
+        "schema_version": "1.7",
+        "request_id": "d3dc3f987a5a4db5b17762ccc458bd5f",
         "modality": "ct",
         "model": {
           "modality": "ct",
@@ -55,12 +55,36 @@
           "score": 7.496944,
           "threshold": 0.0
         },
+        "subtype": {
+          "label": "adenocarcinoma",
+          "display_name": "Adenocarcinoma",
+          "probabilities": [
+            {
+              "label": "adenocarcinoma",
+              "display_name": "Adenocarcinoma",
+              "probability": 0.996906
+            },
+            {
+              "label": "squamous_cell_carcinoma",
+              "display_name": "Squamous cell carcinoma",
+              "probability": 0.002423
+            },
+            {
+              "label": "large_cell_carcinoma",
+              "display_name": "Large cell carcinoma",
+              "probability": 0.000671
+            }
+          ],
+          "validation": "in_dataset_only",
+          "provisional": true,
+          "temperature": 1.0
+        },
         "review_recommended": false,
         "review_reasons": [],
         "warnings": [
           "uncalibrated_model"
         ],
-        "latency_ms": 250.86,
+        "latency_ms": 683.92,
         "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
       },
       "rejection": null
@@ -87,6 +111,11 @@
         "name": "external validation: ct",
         "status": "warn",
         "detail": "CT detector: 91% sensitivity, 76% specificity, AUC 0.93 on 300 IQ-OTH/NCCD slices from another hospital (2026-11), trained on Kaggle only. One outside source (about 110 cases): roughly 1 in 4 normal slices is flagged. Research use only."
+      },
+      {
+        "name": "external validation: ct subtype",
+        "status": "warn",
+        "detail": "CT subtype hint: checked only inside the Kaggle dataset. No outside-hospital data with subtype labels exists here, so its accuracy on other scans is unknown. Treat it as a hint; histology gives the tumor type."
       }
     ],
     "evidence_level": "internal_only"
@@ -101,7 +130,7 @@
     "rationale": [
       "Radiology agent (CT): Suspicious for malignancy (detector score +7.5 vs threshold +0.0; not a probability).",
       "Only one modality was usable, so there is no cross-check: treat this as a single opinion.",
-      "The CT detector does not give a tumor type: only histology can."
+      "CT subtype hint (not validated outside its dataset): Adenocarcinoma; only histology gives the type."
     ]
   },
   "report": {
@@ -111,7 +140,7 @@
     "observations": [
       "Radiology agent (CT): Suspicious for malignancy (detector score +7.5 vs threshold +0.0; not a probability).",
       "Only one modality was usable, so there is no cross-check: treat this as a single opinion.",
-      "The CT detector does not give a tumor type: only histology can."
+      "CT subtype hint (not validated outside its dataset): Adenocarcinoma; only histology gives the type."
     ],
     "limitations": [
       "Each agent sees one 2D image, with no clinical history, prior imaging or other slices.",
@@ -123,6 +152,6 @@
     ]
   },
   "report_warnings": [],
-  "latency_ms": 251.06,
+  "latency_ms": 684.09,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

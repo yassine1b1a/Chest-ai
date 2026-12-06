@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.5",
-  "request_id": "e7a77f39dba240128bfc494af15ed176",
+  "schema_version": "1.7",
+  "request_id": "8f3474e90457430cacd9c91863a5e5b2",
   "error": {
     "code": "out_of_distribution",
     "message": "This image does not look like a lung tissue (H&E) patch the model was trained on, so no prediction was made."

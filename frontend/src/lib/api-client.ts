@@ -63,9 +63,10 @@ export const analyze = (modality: Modality, file: File, opts: AnalyzeOptions = {
 export const fetchReport = (modality: Modality, file: File, opts: AnalyzeOptions = {}) => upload("report", ReportResponseSchema, modality, file, opts);
 /** Tumor board: a CT image, a histology image, or both. */
 export type CaseOutcome = Outcome<CaseResponse>;
-export function analyzeCase(files: { ct?: File | null; histology?: File | null }, { signal, allowOod = false }: AnalyzeOptions = {}): Promise<CaseOutcome> {
+export function analyzeCase(files: { ct?: File | null; histology?: File | null }, { signal, allowOod = false, review = false }: AnalyzeOptions & { review?: boolean } = {}): Promise<CaseOutcome> {
   const form = new FormData();
   if (files.ct) form.set("ct", files.ct, files.ct.name);
   if (files.histology) form.set("histology", files.histology, files.histology.name);
-  return post(`/api/case${allowOod ? "?allow_ood=1" : ""}`, form, CaseResponseSchema, signal);
+  const q = [allowOod ? "allow_ood=1" : "", review ? "review=1" : ""].filter(Boolean).join("&");
+  return post(`/api/case${q ? `?${q}` : ""}`, form, CaseResponseSchema, signal);
 }

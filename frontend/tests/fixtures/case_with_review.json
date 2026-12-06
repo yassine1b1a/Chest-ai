@@ -1,0 +1,248 @@
+{
+  "schema_version": "1.7",
+  "request_id": "3d6cd49eb9c34cdb88791a7e344b0cd4",
+  "opinions": [
+    {
+      "agent": "radiology",
+      "modality": "ct",
+      "status": "ok",
+      "analysis": {
+        "schema_version": "1.7",
+        "request_id": "3d6cd49eb9c34cdb88791a7e344b0cd4",
+        "modality": "ct",
+        "model": {
+          "modality": "ct",
+          "name": "fake-ct",
+          "architecture": "dinov2-base + linear head",
+          "version": "000000000000",
+          "classes": [
+            "normal",
+            "malignant"
+          ],
+          "calibrated": false,
+          "temperature": 1.0
+        },
+        "image": {
+          "width": 200,
+          "height": 200,
+          "sha256": "42b986a287141a76634dc827c41eef485f3621eeb8cc44f79d32d64144d19e81"
+        },
+        "input_check": {
+          "status": "in_distribution",
+          "score": 100.0,
+          "threshold": 150.0
+        },
+        "prediction": {
+          "label": "malignant",
+          "display_name": "Suspicious for malignancy",
+          "confidence": 0.98,
+          "margin": 0.96,
+          "probabilities": [
+            {
+              "label": "malignant",
+              "display_name": "Suspicious for malignancy",
+              "probability": 0.98
+            },
+            {
+              "label": "normal",
+              "display_name": "No malignancy flagged",
+              "probability": 0.02
+            }
+          ]
+        },
+        "detector": {
+          "kind": "linear_score",
+          "score": 3.89182,
+          "threshold": 0.0
+        },
+        "subtype": null,
+        "review_recommended": false,
+        "review_reasons": [],
+        "warnings": [
+          "uncalibrated_model"
+        ],
+        "latency_ms": 1.24,
+        "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+      },
+      "rejection": null
+    }
+  ],
+  "quality": {
+    "checks": [
+      {
+        "name": "radiology: input check",
+        "status": "pass",
+        "detail": "The image resembles the ct training data."
+      },
+      {
+        "name": "radiology: calibration",
+        "status": "warn",
+        "detail": "The score is not a calibrated probability: treat the percentage as a rough strength of evidence, not a chance of being right."
+      },
+      {
+        "name": "radiology: certainty",
+        "status": "warn",
+        "detail": "A strong score does not show the detector is right on another hospital's scans: it was checked on one outside hospital only."
+      },
+      {
+        "name": "external validation: ct",
+        "status": "warn",
+        "detail": "CT detector: 91% sensitivity, 76% specificity, AUC 0.93 on 300 IQ-OTH/NCCD slices from another hospital (2026-11), trained on Kaggle only. One outside source (about 110 cases): roughly 1 in 4 normal slices is flagged. Research use only."
+      }
+    ],
+    "evidence_level": "internal_only"
+  },
+  "consensus": {
+    "label": "malignant",
+    "display_name": "Suspicious for malignancy",
+    "agreement": "single_source",
+    "confidence": 0.98,
+    "review_required": false,
+    "review_reasons": [],
+    "rationale": [
+      "Radiology agent (CT): Suspicious for malignancy (detector score +3.9 vs threshold +0.0; not a probability).",
+      "Only one modality was usable, so there is no cross-check: treat this as a single opinion.",
+      "The CT detector does not give a tumor type: only histology can."
+    ]
+  },
+  "report": {
+    "source": "template",
+    "generator": "template-v1",
+    "summary": "Tumor board consensus: Suspicious for malignancy; based on one modality only. The CT detector's score is not a calibrated probability. This is an automated research output, not a diagnosis.",
+    "observations": [
+      "Radiology agent (CT): Suspicious for malignancy (detector score +3.9 vs threshold +0.0; not a probability).",
+      "Only one modality was usable, so there is no cross-check: treat this as a single opinion.",
+      "The CT detector does not give a tumor type: only histology can."
+    ],
+    "limitations": [
+      "Each agent sees one 2D image, with no clinical history, prior imaging or other slices.",
+      "Outside-hospital test (IQ-OTH/NCCD, 300 slices, 2026-11): the CT detector flagged 91% of malignant slices and cleared 76% of normal ones (AUC 0.93); one hospital only."
+    ],
+    "next_steps": [
+      "Have a qualified radiologist and pathologist review the original images; this output is not a diagnosis.",
+      "Correlate with clinical history and other investigations before any decision."
+    ]
+  },
+  "report_warnings": [],
+  "review": {
+    "status": "ok",
+    "model": "scripted-test-model",
+    "text_only": true,
+    "cannot_change_result": true,
+    "sent_to_model": {
+      "packet_version": 1,
+      "note": "Facts produced by validated software. You are given NO image. The CT detector score is not a probability.",
+      "opinions": [
+        {
+          "agent": "radiology",
+          "modality": "ct",
+          "status": "ok",
+          "label": "malignant",
+          "display_name": "Suspicious for malignancy",
+          "calibrated": false,
+          "review_flags": [],
+          "warnings": [
+            "uncalibrated_model"
+          ],
+          "input_check": {
+            "status": "in_distribution",
+            "score": 100.0,
+            "threshold": 150.0
+          },
+          "detector": {
+            "score": 3.89182,
+            "threshold": 0.0
+          }
+        }
+      ],
+      "consensus": {
+        "label": "malignant",
+        "display_name": "Suspicious for malignancy",
+        "agreement": "single_source",
+        "review_required": false,
+        "review_reasons": [],
+        "rationale": [
+          "Radiology agent (CT): Suspicious for malignancy (detector score +3.9 vs threshold +0.0; not a probability).",
+          "Only one modality was usable, so there is no cross-check: treat this as a single opinion.",
+          "The CT detector does not give a tumor type: only histology can."
+        ]
+      },
+      "quality": [
+        {
+          "name": "radiology: input check",
+          "status": "pass",
+          "detail": "The image resembles the ct training data."
+        },
+        {
+          "name": "radiology: calibration",
+          "status": "warn",
+          "detail": "The score is not a calibrated probability: treat the percentage as a rough strength of evidence, not a chance of being right."
+        },
+        {
+          "name": "radiology: certainty",
+          "status": "warn",
+          "detail": "A strong score does not show the detector is right on another hospital's scans: it was checked on one outside hospital only."
+        },
+        {
+          "name": "external validation: ct",
+          "status": "warn",
+          "detail": "CT detector: 91% sensitivity, 76% specificity, AUC 0.93 on 300 IQ-OTH/NCCD slices from another hospital (2026-11), trained on Kaggle only. One outside source (about 110 cases): roughly 1 in 4 normal slices is flagged. Research use only."
+        }
+      ],
+      "validation_evidence": {
+        "ct": "CT detector: 91% sensitivity, 76% specificity, AUC 0.93 on 300 IQ-OTH/NCCD slices from another hospital (2026-11), trained on Kaggle only. One outside source (about 110 cases): roughly 1 in 4 normal slices is flagged. Research use only."
+      }
+    },
+    "agents": [
+      {
+        "agent": "auditor",
+        "status": "ok",
+        "items": [
+          {
+            "severity": "warn",
+            "text": "The CT result comes from one outside hospital check only, so it should be cross-checked.",
+            "cites": [
+              "opinions[0].calibrated",
+              "validation_evidence.ct"
+            ]
+          }
+        ],
+        "summary": null,
+        "note": null
+      },
+      {
+        "agent": "skeptic",
+        "status": "ok",
+        "items": [
+          {
+            "severity": "warn",
+            "text": "The CT detector score 3.89182 could be wrong on a new scanner.",
+            "cites": [
+              "opinions[0].detector.score",
+              "validation_evidence.ct"
+            ]
+          }
+        ],
+        "summary": null,
+        "note": null
+      },
+      {
+        "agent": "chair",
+        "status": "ok",
+        "items": [
+          {
+            "severity": "info",
+            "text": "Which scanner produced this CT slice?",
+            "cites": [
+              "opinions[0].input_check.status"
+            ]
+          }
+        ],
+        "summary": "The board's consensus is Suspicious for malignancy from one modality only, so it needs cross-checking.",
+        "note": null
+      }
+    ]
+  },
+  "latency_ms": 2.1,
+  "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
+}

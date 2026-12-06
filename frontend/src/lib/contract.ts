@@ -1,10 +1,10 @@
 /**
- * Mirror of backend/app/schemas.py (schema version 1.5). Strict on purpose: if the backend
+ * Mirror of backend/app/schemas.py (schema version 1.7). Strict on purpose: if the backend
  * adds/removes a field, parsing fails loudly instead of the UI silently showing wrong data.
  */
 import { z } from "zod";
 
-export const SCHEMA_VERSION = "1.5" as const;
+export const SCHEMA_VERSION = "1.7" as const;
 
 export const MODALITIES = ["ct", "histology"] as const;
 export type Modality = (typeof MODALITIES)[number];
@@ -81,6 +81,37 @@ export type InputCheck = z.infer<typeof InputCheckSchema>;
 export const DetectorSchema = z.object({ kind: z.literal("linear_score"), score: z.number(), threshold: z.number() }).strict();
 export type Detector = z.infer<typeof DetectorSchema>;
 
+/** The three cancer types of the Kaggle CT dataset. */
+export const CancerType = z.enum(["adenocarcinoma", "large_cell_carcinoma", "squamous_cell_carcinoma"]);
+export type CancerType = z.infer<typeof CancerType>;
+
+/**
+ * CT subtype hint (schema 1.6): which cancer type the slice resembles. Only given when the detector flags malignancy.
+ * Checked ONLY inside the Kaggle dataset; its accuracy elsewhere is unknown. The probabilities are extreme and are not a confidence.
+ */
+export const SubtypeSchema = z
+  .object({
+    label: CancerType,
+    display_name: z.string(),
+    probabilities: z
+      .array(z.object({ label: CancerType, display_name: z.string(), probability: z.number().min(0).max(1) }).strict())
+      .length(3),
+    validation: z.literal("in_dataset_only"),
+    provisional: z.boolean(),
+    temperature: z.number().positive(),
+  })
+  .strict()
+  .superRefine((s, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    const ps = s.probabilities.map((x) => x.probability);
+    if (Math.abs(ps.reduce((a, b) => a + b, 0) - 1) > 1e-3 || ps.some((v, i) => i > 0 && v > ps[i - 1])) {
+      fail("subtype probabilities must sum to 1 and be sorted in descending order");
+    }
+    if (new Set(s.probabilities.map((x) => x.label)).size !== 3) fail("subtype probabilities must cover exactly the three cancer types");
+    if (s.probabilities[0].label !== s.label) fail("label must be the top subtype probability");
+  });
+export type Subtype = z.infer<typeof SubtypeSchema>;
+
 export const PredictionResponseSchema = z
   .object({
     schema_version: z.literal(SCHEMA_VERSION),
@@ -91,13 +122,19 @@ export const PredictionResponseSchema = z
     input_check: InputCheckSchema,
     prediction: PredictionSchema,
     detector: DetectorSchema.nullable(),
+    subtype: SubtypeSchema.nullable(),
     review_recommended: z.boolean(),
     review_reasons: z.array(ReviewReason),
     warnings: z.array(WarningCode),
     latency_ms: z.number().min(0),
     disclaimer: z.string(),
   })
-  .strict();
+  .strict()
+  .superRefine((r, ctx) => {
+    if (r.subtype !== null && !(r.detector !== null && r.prediction.label === "malignant")) {
+      ctx.addIssue({ code: "custom", message: "a subtype hint exists only for a CT result that the detector flagged as malignant" });
+    }
+  });
 export type PredictionResponse = z.infer<typeof PredictionResponseSchema>;
 
 /** Written report (schema 1.3). Facts come from the classifier; a language model, when used, only drafts summary/observations/limitations. */
@@ -198,6 +235,49 @@ export const ConsensusSchema = z
   });
 export type Consensus = z.infer<typeof ConsensusSchema>;
 
+/** Optional TEXT-ONLY language-model reviewers (schema 1.7). They run after the deterministic board and cannot change its result. */
+export const ReviewItemSchema = z
+  .object({
+    severity: z.enum(["info", "warn", "critical"]),
+    text: z.string().min(5).max(300),
+    cites: z.array(z.string().min(3).max(80)).min(1).max(4),
+  })
+  .strict();
+export const AgentReviewSchema = z
+  .object({
+    agent: z.enum(["auditor", "skeptic", "chair"]),
+    status: z.enum(["ok", "failed"]),
+    items: z.array(ReviewItemSchema).max(6),
+    summary: z.string().min(20).max(500).nullable().optional(),
+    note: z.string().max(200).nullable().optional(),
+  })
+  .strict()
+  .superRefine((a, ctx) => {
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (a.status === "failed" && (a.items.length > 0 || a.summary != null || !a.note)) fail("a failed reviewer has no items or summary and says why");
+    if (a.status === "ok" && a.note != null) fail("an ok reviewer has no failure note");
+    if (a.summary != null && a.agent !== "chair") fail("only the chair writes a summary");
+  });
+export const BoardReviewSchema = z
+  .object({
+    status: z.enum(["ok", "partial", "unavailable", "not_configured"]),
+    model: z.string().max(80),
+    text_only: z.literal(true),
+    cannot_change_result: z.literal(true),
+    sent_to_model: z.record(z.string(), z.unknown()),
+    agents: z.array(AgentReviewSchema).max(3),
+  })
+  .strict()
+  .superRefine((r, ctx) => {
+    const oks = r.agents.map((a) => a.status === "ok");
+    const fail = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (r.status === "not_configured" && (r.agents.length > 0 || Object.keys(r.sent_to_model).length > 0)) fail("not_configured means nothing was sent and nobody reviewed");
+    if (r.status === "ok" && !(oks.length === 3 && oks.every(Boolean))) fail("status ok needs all three reviewers ok");
+    if (r.status === "partial" && !(oks.some(Boolean) && !oks.every(Boolean))) fail("status partial needs some, but not all, reviewers ok");
+    if (r.status === "unavailable" && oks.some(Boolean)) fail("status unavailable means no reviewer succeeded");
+  });
+export type BoardReview = z.infer<typeof BoardReviewSchema>;
+
 export const CaseResponseSchema = z
   .object({
     schema_version: z.literal(SCHEMA_VERSION),
@@ -207,6 +287,7 @@ export const CaseResponseSchema = z
     consensus: ConsensusSchema,
     report: ReportSchema,
     report_warnings: z.array(z.enum(["report_fallback"])),
+    review: BoardReviewSchema.nullable().optional(),
     latency_ms: z.number().min(0),
     disclaimer: z.string(),
   })

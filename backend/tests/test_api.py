@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.schemas import ErrorResponse, InputCheck, PredictionResponse
+from app.schemas import SCHEMA_VERSION, ErrorResponse, InputCheck, PredictionResponse
 
 from conftest import FakeRegistry, png_bytes
 
@@ -29,7 +29,8 @@ def test_predict_ct_returns_valid_contract(client):
     assert abs(sum(p.probability for p in body.prediction.probabilities) - 1) < 1e-3
     assert body.image.sha256 == hashlib.sha256(data).hexdigest()
     assert body.review_recommended is False and body.warnings == ["uncalibrated_model"]  # the CT score is not a calibrated probability
-    assert body.schema_version == "1.5"
+    assert body.schema_version == SCHEMA_VERSION == "1.7"
+    assert body.subtype is None   # the default FakeRegistry gives no subtype hint
     assert r.headers["X-Request-ID"] == body.request_id
     assert "not a diagnosis" in body.disclaimer.lower()
 

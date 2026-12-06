@@ -9,6 +9,7 @@ import { CT_NORMAL_CAUTION, needsNormalCaution } from "@/lib/evidence";
 import { Dropzone } from "./dropzone";
 import { EvidenceBanner, NeutralNote } from "./evidence-banner";
 import { ReportBody } from "./report-panel";
+import { SubtypeHint } from "./subtype-hint";
 
 type Slot = { file: File | null; previewUrl: string | null; problem: string | null };
 const EMPTY: Slot = { file: null, previewUrl: null, problem: null };
@@ -19,6 +20,7 @@ const AGENT_TITLE = { radiology: "Radiology agent", pathology: "Pathology agent"
 export function Board() {
   const [slots, setSlots] = useState<Record<Modality, Slot>>({ ct: EMPTY, histology: EMPTY });
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [review, setReview] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const urlsRef = useRef<Record<Modality, string | null>>({ ct: null, histology: null });
 
@@ -57,7 +59,7 @@ export function Board() {
     abortRef.current = ctrl;
     setPhase({ kind: "loading" });
     try {
-      const out = await analyzeCase({ ct: slots.ct.file, histology: slots.histology.file }, { signal: ctrl.signal, allowOod });
+      const out = await analyzeCase({ ct: slots.ct.file, histology: slots.histology.file }, { signal: ctrl.signal, allowOod, review });
       if (ctrl.signal.aborted) return;
       setPhase(out.ok ? { kind: "done", data: out.data } : { kind: "error", error: out.error });
     } catch {
@@ -83,6 +85,13 @@ export function Board() {
             </div>
           ))}
         </div>
+        <label className="mt-4 flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={review} disabled={loading} onChange={(e) => setReview(e.target.checked)} className="mt-1" />
+          <span>
+            Add AI reviewers (text only)
+            <span className="block text-xs text-muted">Language models read a text summary of the results, never an image. They can only comment; they cannot change the result. Needs a provider configured on the server.</span>
+          </span>
+        </label>
         <button type="button" onClick={() => run()} disabled={!has || loading} className="mt-4 w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-accent-fg transition-opacity disabled:cursor-not-allowed disabled:opacity-50">
           {loading ? "The board is meeting…" : "Convene the board"}
         </button>
@@ -210,6 +219,8 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
         </ul>
       </section>
 
+      {data.review && <ReviewPanel review={data.review} />}
+
       <section aria-label="Case report" className="rounded-lg border border-line p-3 text-sm">
         <h3 className="font-medium">Case report</h3>
         <ReportBody data={data} />
@@ -222,6 +233,53 @@ function CaseView({ data, onOverride }: { data: CaseResponse; onOverride: () => 
       </div>
       <p className="text-xs leading-relaxed text-muted">{data.disclaimer}</p>
     </article>
+  );
+}
+
+const REVIEW_TITLE = { auditor: "Auditor", skeptic: "Skeptic", chair: "Chair" } as const;
+const SEVERITY = { info: ["INFO", "text-muted"], warn: ["WARN", "text-warn"], critical: ["CRITICAL", "text-danger"] } as const;
+const REVIEW_STATUS_TEXT = {
+  ok: "All three reviewers answered.",
+  partial: "Some reviewers answered; the others were rejected by the safety checks or failed.",
+  unavailable: "No reviewer produced an accepted answer.",
+  not_configured: "No language-model provider is configured on this server, so nothing was sent and nobody reviewed.",
+} as const;
+
+/** Text-only language-model reviewers. Shown apart from the board result on purpose: they comment, they never decide. */
+function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]> }) {
+  return (
+    <section aria-label="AI reviewers" className="rounded-lg border border-dashed border-line p-3 text-sm">
+      <h3 className="font-medium">AI reviewers <span className="font-normal text-muted">(text only, cannot change the result)</span></h3>
+      <p className="mt-1 text-xs text-muted">{REVIEW_STATUS_TEXT[r.status]}{r.model ? ` Model: ${r.model}.` : ""} They saw only the text below, no image. Their points are checked by software (numbers and fields must exist in the evidence; no new diagnoses; no treatment advice), but they are still language-model output: verify before relying on them.</p>
+      {r.agents.map((a) => (
+        <div key={a.agent} className="mt-3">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted">{REVIEW_TITLE[a.agent]}</p>
+          {a.status === "failed" ? (
+            <p className="mt-1 text-muted">No accepted answer{a.note ? `: ${a.note}` : "."}</p>
+          ) : (
+            <>
+              {a.summary && <p className="mt-1">{a.summary}</p>}
+              <ul className="mt-1 space-y-1.5">
+                {a.items.map((it) => (
+                  <li key={it.text} className="flex gap-2">
+                    <span className={`mt-0.5 shrink-0 text-xs font-semibold ${SEVERITY[it.severity][1]}`}>{SEVERITY[it.severity][0]}</span>
+                    <span>
+                      {it.text} <span className="font-mono text-xs text-muted">[{it.cites.join(", ")}]</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ))}
+      {r.status !== "not_configured" && (
+        <details className="mt-3 text-xs">
+          <summary className="cursor-pointer text-muted">Exactly what was sent to the model</summary>
+          <pre className="mt-2 max-h-64 overflow-auto rounded bg-surface-2 p-2">{JSON.stringify(r.sent_to_model, null, 2)}</pre>
+        </details>
+      )}
+    </section>
   );
 }
 
@@ -241,6 +299,7 @@ function AgentCard({ opinion: o }: { opinion: AgentOpinion }) {
               <p className="text-lg font-semibold">{o.analysis.prediction.display_name}</p>
               <p className="tabular-nums text-muted">{detectorLine(o.analysis.detector)}</p>
               <p className="mt-1 text-xs text-muted">{DETECTOR_NOT_PROBABILITY}</p>
+              {o.analysis.subtype !== null && <div className="mt-2"><SubtypeHint subtype={o.analysis.subtype} compact /></div>}
             </div>
           ) : (
             <div className="flex items-baseline justify-between gap-2">

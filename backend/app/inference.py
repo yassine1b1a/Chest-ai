@@ -10,11 +10,11 @@ from typing import Any, Protocol
 import numpy as np
 from PIL import Image
 
-from .config import CANONICAL_LABELS, DINO_HEAD_STEM, DINO_HUB_ID, MODALITY_ARTIFACTS, Settings, display_name
-from .dino import DinoDetector, DinoEmbedder, load_artifacts, resolve_encoder_source
+from .config import CANONICAL_LABELS, DINO_HEAD_STEM, DINO_HUB_ID, DISPLAY_NAMES, MODALITY_ARTIFACTS, Settings, display_name
+from .dino import DinoDetector, DinoEmbedder, load_artifacts, load_subtype, resolve_encoder_source
 from .ood import OodStats, load_ood
 from .preprocess import to_array
-from .schemas import ClassProbability, DetectorInfo, InputCheck, ModelInfo, Prediction
+from .schemas import ClassProbability, DetectorInfo, InputCheck, ModelInfo, Prediction, SubtypeInfo
 
 
 @dataclass
@@ -22,6 +22,7 @@ class Inference:
     logits: np.ndarray
     input_check: InputCheck
     detector: DetectorInfo | None = None   # only the CT detector reports a raw score
+    subtype: SubtypeInfo | None = None     # CT: which cancer type it resembles; only when the detector flagged malignancy
 
 
 class Registry(Protocol):
@@ -93,7 +94,7 @@ class ModelRegistry:
             score, feature = b.detector.infer(image)
             thr = b.detector.head.threshold
             return Inference(np.array([0.0, score - thr]), check_input(b.detector.guard, feature),
-                             DetectorInfo(score=round(score, 6), threshold=round(thr, 6)))
+                             DetectorInfo(score=round(score, 6), threshold=round(thr, 6)), _subtype_hint(b.detector, score, feature))
         x = torch.from_numpy(to_array(image, b.resize, b.crop, b.mean, b.std)).unsqueeze(0)
         with torch.inference_mode():
             m = b.module  # same computation as torchvision's EfficientNet.forward, but we keep the pooled features
@@ -105,7 +106,7 @@ class ModelRegistry:
     def _load_ct(settings: Settings) -> _Bundle:
         art = load_artifacts(settings.models_dir, DINO_HEAD_STEM)          # raises when the export is missing: CT is never silently served by an old model
         source, revision = resolve_encoder_source(settings.models_dir, settings.dino_path, DINO_HUB_ID)
-        det = DinoDetector(DinoEmbedder(source), art, revision)
+        det = DinoDetector(DinoEmbedder(source), art, revision, load_subtype(settings.models_dir))   # the subtype head is optional
         info = ModelInfo(modality="ct", name="onco-ct-dinov2-linear", architecture="dinov2-base + linear head",
                          version=art.version, classes=["normal", "malignant"], calibrated=False, temperature=1.0)
         return _Bundle(info=info, ood=art.guard, detector=det)
@@ -139,6 +140,18 @@ class ModelRegistry:
                 raise ValueError(f"ood_{stem}.npz has {ood.means.shape[1]} features, model has {m.classifier[1].in_features}")
             bundles[modality] = _Bundle(info, m, int(meta["resize"]), int(meta["input_size"]), meta["mean"], meta["std"], ood)
         return cls(bundles)
+
+
+def _subtype_hint(det: DinoDetector, score: float, feature: np.ndarray) -> SubtypeInfo | None:
+    """Only for a slice the detector flagged: which cancer type it resembles. Not validated outside the Kaggle dataset (see SubtypeInfo)."""
+    if det.subtype is None or score <= det.head.threshold:
+        return None
+    p = det.subtype.probs(feature); order = np.argsort(-p, kind="stable")
+    ranked = [ClassProbability(label=det.subtype.classes[i], display_name=DISPLAY_NAMES[det.subtype.classes[i]], probability=round(float(p[i]), 6)) for i in order]
+    drift = 1.0 - sum(c.probability for c in ranked)
+    ranked[0] = ranked[0].model_copy(update={"probability": round(ranked[0].probability + drift, 6)})   # rounding must not break the sum-to-1 invariant
+    return SubtypeInfo(label=ranked[0].label, display_name=ranked[0].display_name, probabilities=ranked,
+                       provisional=det.subtype.provisional, temperature=det.subtype.temperature)
 
 
 def _sha256_file(path: Path) -> str:

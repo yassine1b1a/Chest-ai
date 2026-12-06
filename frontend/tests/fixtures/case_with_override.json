@@ -1,14 +1,14 @@
 {
-  "schema_version": "1.5",
-  "request_id": "d41d328d67974ad4bc9c5acc0e4bd43b",
+  "schema_version": "1.7",
+  "request_id": "ac01d1ac1b204332b6b42aaddae6ff81",
   "opinions": [
     {
       "agent": "radiology",
       "modality": "ct",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.5",
-        "request_id": "d41d328d67974ad4bc9c5acc0e4bd43b",
+        "schema_version": "1.7",
+        "request_id": "ac01d1ac1b204332b6b42aaddae6ff81",
         "modality": "ct",
         "model": {
           "modality": "ct",
@@ -23,44 +23,45 @@
           "temperature": 1.0
         },
         "image": {
-          "width": 381,
-          "height": 282,
-          "sha256": "a26da6307c6099f28ac8c27b20af3bc80ba43a007420f16e65a00574c4f3040f"
+          "width": 371,
+          "height": 251,
+          "sha256": "5f2585d2181d06cd4e3777d93036303402acc490b56451b974413d9b7aff7c56"
         },
         "input_check": {
           "status": "in_distribution",
-          "score": 0.0442,
+          "score": 0.0063,
           "threshold": 0.2922
         },
         "prediction": {
-          "label": "malignant",
-          "display_name": "Suspicious for malignancy",
-          "confidence": 0.999446,
-          "margin": 0.998892,
+          "label": "normal",
+          "display_name": "No malignancy flagged",
+          "confidence": 0.999566,
+          "margin": 0.999132,
           "probabilities": [
-            {
-              "label": "malignant",
-              "display_name": "Suspicious for malignancy",
-              "probability": 0.999446
-            },
             {
               "label": "normal",
               "display_name": "No malignancy flagged",
-              "probability": 0.000554
+              "probability": 0.999566
+            },
+            {
+              "label": "malignant",
+              "display_name": "Suspicious for malignancy",
+              "probability": 0.000434
             }
           ]
         },
         "detector": {
           "kind": "linear_score",
-          "score": 7.496944,
+          "score": -7.741118,
           "threshold": 0.0
         },
+        "subtype": null,
         "review_recommended": false,
         "review_reasons": [],
         "warnings": [
           "uncalibrated_model"
         ],
-        "latency_ms": 248.34,
+        "latency_ms": 672.53,
         "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
       },
       "rejection": null
@@ -70,8 +71,8 @@
       "modality": "histology",
       "status": "ok",
       "analysis": {
-        "schema_version": "1.5",
-        "request_id": "d41d328d67974ad4bc9c5acc0e4bd43b",
+        "schema_version": "1.7",
+        "request_id": "ac01d1ac1b204332b6b42aaddae6ff81",
         "modality": "histology",
         "model": {
           "modality": "histology",
@@ -89,43 +90,44 @@
         "image": {
           "width": 256,
           "height": 256,
-          "sha256": "ad5d2f66f9ca89c110898e25ed32fc6d23ca0a657a023270898d0b787739cd9b"
+          "sha256": "4b0175098f5eac7e7fe4137a17a3b619c21782150520f1c279e72f0bbb00a161"
         },
         "input_check": {
           "status": "out_of_distribution",
-          "score": 182664.2109,
+          "score": 16386.7932,
           "threshold": 6776.2508
         },
         "prediction": {
-          "label": "normal",
-          "display_name": "Normal",
-          "confidence": 0.943249,
-          "margin": 0.889847,
+          "label": "squamous_cell_carcinoma",
+          "display_name": "Squamous cell carcinoma",
+          "confidence": 0.938876,
+          "margin": 0.888883,
           "probabilities": [
+            {
+              "label": "squamous_cell_carcinoma",
+              "display_name": "Squamous cell carcinoma",
+              "probability": 0.938876
+            },
             {
               "label": "normal",
               "display_name": "Normal",
-              "probability": 0.943249
+              "probability": 0.049993
             },
             {
               "label": "adenocarcinoma",
               "display_name": "Adenocarcinoma",
-              "probability": 0.053402
-            },
-            {
-              "label": "squamous_cell_carcinoma",
-              "display_name": "Squamous cell carcinoma",
-              "probability": 0.003349
+              "probability": 0.011131
             }
           ]
         },
         "detector": null,
+        "subtype": null,
         "review_recommended": true,
         "review_reasons": [
           "out_of_distribution"
         ],
         "warnings": [],
-        "latency_ms": 24.69,
+        "latency_ms": 59.98,
         "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
       },
       "rejection": null
@@ -187,20 +189,22 @@
       "input_check_failed"
     ],
     "rationale": [
-      "Radiology agent (CT): Suspicious for malignancy (detector score +7.5 vs threshold +0.0; not a probability).",
-      "Pathology agent (histology): Normal at 94% (calibrated).",
-      "CT is suspicious but histology shows normal tissue.",
+      "Radiology agent (CT): No malignancy flagged (detector score -7.7 vs threshold +0.0; not a probability).",
+      "Pathology agent (histology): Squamous cell carcinoma at 94% (calibrated).",
+      "No malignancy flagged is not reassurance: on the outside-hospital test the detector missed 9% of malignant slices, and that was one hospital only.",
+      "CT flags nothing but histology indicates squamous cell carcinoma.",
       "CT and histology disagree: no consensus label is given."
     ]
   },
   "report": {
     "source": "template",
     "generator": "template-v1",
-    "summary": "The tumor board could not agree: the CT and histology agents reached different conclusions, so no consensus label is given. This is an automated research output, not a diagnosis.",
+    "summary": "The tumor board could not agree: the CT and histology agents reached different conclusions, so no consensus label is given. This is an automated research output, not a diagnosis. No malignancy flagged is not reassurance: on the outside-hospital test the detector missed 9% of malignant slices, and that was one hospital only.",
     "observations": [
-      "Radiology agent (CT): Suspicious for malignancy (detector score +7.5 vs threshold +0.0; not a probability).",
-      "Pathology agent (histology): Normal at 94% (calibrated).",
-      "CT is suspicious but histology shows normal tissue.",
+      "Radiology agent (CT): No malignancy flagged (detector score -7.7 vs threshold +0.0; not a probability).",
+      "Pathology agent (histology): Squamous cell carcinoma at 94% (calibrated).",
+      "No malignancy flagged is not reassurance: on the outside-hospital test the detector missed 9% of malignant slices, and that was one hospital only.",
+      "CT flags nothing but histology indicates squamous cell carcinoma.",
       "CT and histology disagree: no consensus label is given."
     ],
     "limitations": [
@@ -217,6 +221,6 @@
     ]
   },
   "report_warnings": [],
-  "latency_ms": 273.19,
+  "latency_ms": 732.8,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

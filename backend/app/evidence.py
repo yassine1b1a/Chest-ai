@@ -12,6 +12,8 @@ CT_EXTERNAL_SENSITIVITY = 0.91       # share of malignant slices flagged (measur
 CT_EXTERNAL_SPECIFICITY = 0.76       # share of normal slices cleared (measured 0.760)
 CT_EXTERNAL_AUC = 0.93               # measured 0.929; optimistic 95% CI 0.90-0.96; 0.50 = chance
 EVIDENCE_DATE = "2026-11"
+# CT subtype hint: only checked INSIDE the Kaggle dataset. Set from training/dino_subtype.ipynb (group-aware cross-validation); None = not measured yet.
+CT_SUBTYPE_INDATASET_MACRO_F1: float | None = None
 
 # --- Histology -------------------------------------------------------------------------------------------------------------------
 HISTOLOGY_DATASET = "LC25000"
@@ -31,6 +33,19 @@ def ct_external_detail() -> str:
     return (f"CT detector: {_p(CT_EXTERNAL_SENSITIVITY)} sensitivity, {_p(CT_EXTERNAL_SPECIFICITY)} specificity, AUC {CT_EXTERNAL_AUC:.2f} on {CT_EXTERNAL_N_SLICES} "
             f"{CT_EXTERNAL_DATASET} slices from another hospital ({EVIDENCE_DATE}), trained on Kaggle only. One outside source (about {CT_EXTERNAL_N_CASES} cases): "
             f"roughly 1 in 4 normal slices is flagged. Research use only.")
+
+
+def ct_subtype_short() -> str:
+    return ("CT subtype hint (adenocarcinoma / large cell / squamous): checked only inside the Kaggle dataset, never on another hospital. "
+            "In a small local test it mostly guessed adenocarcinoma on slices unlike its training data. A hint, not a diagnosis; histology gives the type.")
+
+
+def ct_subtype_detail() -> str:
+    # Measured on the provisional head (261 local slices, near-copies grouped by embedding similarity): large cell recall ~78% when held-out slices had
+    # close look-alikes in training (similarity >= 0.95) but ~6% when they did not (>= 0.90 grouping): it defaulted to the biggest class, adenocarcinoma.
+    measured = "" if CT_SUBTYPE_INDATASET_MACRO_F1 is None else f" (macro-F1 {CT_SUBTYPE_INDATASET_MACRO_F1:.2f}, optimistic)"
+    return (f"CT subtype hint, checked only inside the Kaggle dataset{measured}. In a small local test it caught large cell slices ~80% of the time with "
+            "look-alikes in training but under 10% without (it defaulted to adenocarcinoma). Accuracy elsewhere unknown; histology gives the type.")
 
 
 def histology_detail() -> str:

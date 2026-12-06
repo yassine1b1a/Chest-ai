@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.5",
-  "request_id": "8fc2d997caa24a4f953cebfb15ca9385",
+  "schema_version": "1.7",
+  "request_id": "104fdaddfc284fd08d38bab7359adc84",
   "modality": "ct",
   "model": {
     "modality": "ct",
@@ -47,11 +47,35 @@
     "score": 7.496944,
     "threshold": 0.0
   },
+  "subtype": {
+    "label": "adenocarcinoma",
+    "display_name": "Adenocarcinoma",
+    "probabilities": [
+      {
+        "label": "adenocarcinoma",
+        "display_name": "Adenocarcinoma",
+        "probability": 0.996906
+      },
+      {
+        "label": "squamous_cell_carcinoma",
+        "display_name": "Squamous cell carcinoma",
+        "probability": 0.002423
+      },
+      {
+        "label": "large_cell_carcinoma",
+        "display_name": "Large cell carcinoma",
+        "probability": 0.000671
+      }
+    ],
+    "validation": "in_dataset_only",
+    "provisional": true,
+    "temperature": 1.0
+  },
   "review_recommended": false,
   "review_reasons": [],
   "warnings": [
     "uncalibrated_model"
   ],
-  "latency_ms": 254.56,
+  "latency_ms": 762.08,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { PredictionResponse } from "@/lib/contract";
 import { CT_NORMAL_CAUTION, needsNormalCaution } from "@/lib/evidence";
 import { EvidenceBanner, NeutralNote } from "./evidence-banner";
+import { SubtypeHint } from "./subtype-hint";
 import { DETECTOR_NOT_PROBABILITY, MODALITY_INFO, REVIEW_TEXT, WARNING_TEXT, detectorLine, pct, shortHash } from "@/lib/text";
 
 export function ResultCard({ data }: { data: PredictionResponse }) {
@@ -52,6 +53,8 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
           </div>
         )}
       </div>
+
+      {data.subtype !== null && <SubtypeHint subtype={data.subtype} />}
 
       {data.review_recommended ? (
         <div role="alert" className="rounded-lg border border-warn/40 bg-warn-soft p-3 text-sm text-warn">
@@ -115,6 +118,14 @@ export function ResultCard({ data }: { data: PredictionResponse }) {
           ) : (
             <>
               <dt className="text-muted">Temperature</dt><dd className="font-mono">{model.temperature.toFixed(3)}</dd>
+            </>
+          )}
+          {data.subtype && (
+            <>
+              <dt className="text-muted">Subtype head</dt>
+              <dd className="font-mono">
+                validation: in-dataset only · provisional: {data.subtype.provisional ? "yes" : "no"} · temperature {data.subtype.temperature.toFixed(3)}
+              </dd>
             </>
           )}
           <dt className="text-muted">Calibration</dt><dd className="font-mono">{model.calibrated ? "calibrated" : "uncalibrated"}</dd>

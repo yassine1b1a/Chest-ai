@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from PIL import Image
 
 from .config import DISPLAY_NAMES
-from .evidence import ct_normal_caution, external_validation_detail
+from .evidence import ct_normal_caution, ct_subtype_detail, external_validation_detail
 from .schemas import AgentOpinion, Consensus, QualityCheck, QualityReview
 
 AGENT_FOR = {"ct": "radiology", "histology": "pathology"}
@@ -71,6 +71,8 @@ def quality_review(opinions: list[AgentOpinion]) -> QualityReview:
             seen.append(o.modality)
     for m in seen or ["ct", "histology"]:
         checks.append(QualityCheck(name=f"external validation: {m}", status="warn", detail=external_validation_detail(m)))
+    if any(o.status == "ok" and o.analysis.subtype is not None for o in opinions):
+        checks.append(QualityCheck(name="external validation: ct subtype", status="warn", detail=ct_subtype_detail()))
     return QualityReview(checks=checks)
 
 
@@ -103,7 +105,9 @@ def build_consensus(opinions: list[AgentOpinion]) -> Consensus:
         p = ok[0].analysis.prediction
         rationale.append("Only one modality was usable, so there is no cross-check: treat this as a single opinion.")
         if ok[0].modality == "ct" and p.label == "malignant":
-            rationale.append("The CT detector does not give a tumor type: only histology can.")
+            sub = ok[0].analysis.subtype
+            rationale.append(f"CT subtype hint (not validated outside its dataset): {sub.display_name}; only histology gives the type." if sub is not None
+                             else "The CT detector does not give a tumor type: only histology can.")
         return Consensus(label=p.label, display_name=p.display_name, agreement="single_source", confidence=p.confidence,
                          review_required=bool(reasons), review_reasons=reasons, rationale=rationale[:6])
 
@@ -115,7 +119,12 @@ def build_consensus(opinions: list[AgentOpinion]) -> Consensus:
             rationale.append("CT flags nothing and histology shows normal tissue.")
             return Consensus(label="normal", display_name=NO_FLAG, agreement="concordant", confidence=conf, review_required=bool(reasons),
                              review_reasons=reasons, rationale=rationale[:6])
-        rationale.append(f"CT is suspicious and histology indicates {hi.display_name.lower()}: the type comes from histology.")
+        sub = next(o for o in ok if o.modality == "ct").analysis.subtype
+        if sub is not None:
+            same = sub.label == hi.label
+            rationale.append(f"CT subtype hint ({sub.display_name}) {'matches' if same else 'differs from'} histology ({hi.display_name}); histology decides the type.")
+        else:
+            rationale.append(f"CT is suspicious and histology indicates {hi.display_name.lower()}: the type comes from histology.")
         return Consensus(label=hi.label, display_name=hi.display_name, agreement="concordant", confidence=conf, review_required=bool(reasons),
                          review_reasons=reasons, rationale=rationale[:6])
 
@@ -131,6 +140,8 @@ def label_names(ctx: CaseContext) -> set[str]:
     for o in ctx.opinions:
         if o.analysis:
             names.add(o.analysis.prediction.display_name)
+            if o.analysis.subtype is not None:
+                names.update(c.display_name for c in o.analysis.subtype.probabilities[:1])   # the hint a report may repeat (the top one)
     if ctx.consensus.label in DISPLAY_NAMES:
         names.add(DISPLAY_NAMES[ctx.consensus.label])
     return names

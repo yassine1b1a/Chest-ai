@@ -28,7 +28,7 @@ from typing import Annotated
 
 from .agents import AGENT_TITLE, CaseContext, label_names
 from .config import DISPLAY_NAMES, Settings
-from .evidence import ct_external_short, ct_normal_caution, histology_detail, limitation_lines
+from .evidence import ct_external_short, ct_normal_caution, ct_subtype_short, histology_detail, limitation_lines
 from .schemas import PredictionResponse, Report
 
 log = logging.getLogger("chest_ai.report")
@@ -64,6 +64,8 @@ def _limitations(resp: PredictionResponse) -> list[str]:
     out.extend(limitation_lines(resp.modality))
     if resp.modality == "ct" and resp.prediction.label != "normal":
         out.pop()  # the 'normal is not reassurance' line only applies to a normal result
+    if resp.subtype is not None:
+        out.append(ct_subtype_short())
     return out[:4]
 
 
@@ -83,8 +85,11 @@ class TemplateReporter:
             verdict = "flagged as suspicious for malignancy" if p.label == "malignant" else "not flagged for malignancy"
             summary = (f"The {MODALITY_TEXT[resp.modality]} was {verdict} by the CT detector (score {d.score:+.1f}, threshold {d.threshold:+.1f}; "
                        "the score is not a calibrated probability). This is an automated research output, not a diagnosis.")
-            obs = [f"Detector score {d.score:+.1f} against an operating threshold of {d.threshold:+.1f}: the higher above it, the stronger the evidence of a suspicious finding.",
-                   "The detector does not give a tumor type; only histology can."]
+            obs = [f"Detector score {d.score:+.1f} against an operating threshold of {d.threshold:+.1f}: the higher above it, the stronger the evidence of a suspicious finding."]
+            if resp.subtype is not None:
+                obs.append(f"Subtype hint (checked only inside the Kaggle dataset, not a diagnosis): {resp.subtype.display_name} ranks first; histology gives the type.")
+            else:
+                obs.append("The detector does not give a tumor type; only histology can.")
         else:
             summary = (f"The {MODALITY_TEXT[resp.modality]} was classified as {p.display_name} with {_pct(p.confidence)} {calibrated}confidence "
                        f"by a {len(p.probabilities)}-class model. This is an automated research output, not a diagnosis.")
@@ -168,10 +173,13 @@ def build_user_text(resp: PredictionResponse) -> str:
     p = resp.prediction
     top = "; ".join(f"{c.display_name} {_pct(c.probability)}" for c in p.probabilities[:3])
     flags = ", ".join(resp.review_reasons) or "none"
-    result = (f"CT detector result: {p.display_name} (score {resp.detector.score:+.1f} vs threshold {resp.detector.threshold:+.1f}; NOT a calibrated probability; it never names a tumor type)"
+    result = (f"CT detector result: {p.display_name} (score {resp.detector.score:+.1f} vs threshold {resp.detector.threshold:+.1f}; NOT a calibrated probability)"
               if resp.detector is not None else f"Classifier result (calibrated probabilities): {top}")
+    hint = (f"Subtype hint (NOT validated outside its dataset; never state it as a diagnosis): {resp.subtype.display_name}.\n"
+            if resp.subtype is not None else "")
     return (f"Image type: {MODALITY_TEXT[resp.modality]}.\n"
             f"{result}.\n"
+            f"{hint}"
             f"Input check: {resp.input_check.status}. Review flags: {flags}.\n"
             "Write the JSON report now.")
 
@@ -253,7 +261,8 @@ class MedGemmaReporter:
         self.name = model
 
     def generate(self, resp: PredictionResponse, image: Image.Image) -> Report:
-        draft = self._ask([image], build_user_text(resp), {resp.prediction.display_name})
+        allowed = {resp.prediction.display_name} | ({resp.subtype.display_name} if resp.subtype is not None else set())
+        draft = self._ask([image], build_user_text(resp), allowed)
         return Report(source="medgemma", generator=self.model, summary=draft.summary, observations=draft.observations,
                       limitations=draft.limitations, next_steps=next_steps(resp))
 

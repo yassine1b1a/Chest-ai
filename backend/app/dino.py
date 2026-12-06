@@ -108,9 +108,53 @@ class DinoEmbedder:
             return torch.cat([h[:, 0], h[:, 1:].mean(1)], 1)[0].float().cpu().numpy()
 
 
+CANCER_TYPES = ("adenocarcinoma", "large_cell_carcinoma", "squamous_cell_carcinoma")
+
+
+@dataclass(frozen=True)
+class SubtypeHead:
+    """Multinomial linear head over the three cancer types, on the SAME DINOv2 embedding. Trained on the Kaggle CT cancers only (training/dino_subtype.py);
+    never validated on another hospital. logits = coef @ ((l2(E) - mean) / scale) + intercept; probabilities = softmax(logits / temperature)."""
+    classes: tuple[str, ...]
+    mean: np.ndarray
+    scale: np.ndarray
+    coef: np.ndarray        # (K, D)
+    intercept: np.ndarray   # (K,)
+    temperature: float
+    provisional: bool
+    version: str
+
+    def probs(self, embedding: np.ndarray) -> np.ndarray:
+        z = (_l2(np.asarray(embedding, dtype=np.float64)) - self.mean) / self.scale
+        logits = (self.coef @ z + self.intercept) / self.temperature
+        e = np.exp(logits - logits.max())
+        return e / e.sum()
+
+
+def load_subtype(models_dir: Path, stem: str = "dino_subtype_ct") -> SubtypeHead | None:
+    """Optional: returns None when the files are absent (the app then simply has no subtype hint). A malformed file raises."""
+    npz, meta_path = Path(models_dir) / f"{stem}.npz", Path(models_dir) / f"{stem}.json"
+    if not npz.exists() or not meta_path.exists():
+        return None
+    z, meta = np.load(npz), json.loads(meta_path.read_text(encoding="utf-8"))
+    classes = tuple(meta.get("classes", ()))
+    if classes != CANCER_TYPES:
+        raise ValueError(f"{meta_path.name}: classes must be exactly {list(CANCER_TYPES)} in this order")
+    mean, scale, coef, intercept = (z[k].astype(np.float64) for k in ("mean", "scale", "coef", "intercept"))
+    if mean.shape != (EMBED_DIM,) or scale.shape != (EMBED_DIM,) or coef.shape != (3, EMBED_DIM) or intercept.shape != (3,):
+        raise ValueError(f"{npz.name}: unexpected array shapes")
+    if not all(np.isfinite(a).all() for a in (mean, scale, coef, intercept)) or (scale <= 0).any():
+        raise ValueError(f"{npz.name}: non-finite values or non-positive scale")
+    temperature = float(meta.get("temperature", 1.0))
+    if not (np.isfinite(temperature) and temperature > 0):
+        raise ValueError(f"{meta_path.name}: temperature must be positive")
+    return SubtypeHead(classes, mean, scale, coef, intercept, temperature, bool(meta.get("provisional", False)), hashlib.sha256(npz.read_bytes()).hexdigest()[:12])
+
+
 class DinoDetector:
-    def __init__(self, embed: Callable[[Image.Image], np.ndarray], artifacts: DetectorArtifacts, encoder_revision: str = ""):
+    def __init__(self, embed: Callable[[Image.Image], np.ndarray], artifacts: DetectorArtifacts, encoder_revision: str = "", subtype: SubtypeHead | None = None):
         self.embed, self.head, self.guard, self.meta, self.version, self.encoder_revision = embed, artifacts.head, artifacts.guard, artifacts.meta, artifacts.version, encoder_revision
+        self.subtype = subtype
 
     def infer(self, image: Image.Image) -> tuple[float, np.ndarray]:
         feature = self.embed(image)

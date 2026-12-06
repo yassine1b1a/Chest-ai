@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.5",
-  "request_id": "ae5f44bf7e684a7d9ee6db038e262388",
+  "schema_version": "1.7",
+  "request_id": "b966d281f7024a3f8f11c96a992f4deb",
   "modality": "histology",
   "model": {
     "modality": "histology",
@@ -18,42 +18,43 @@
   "image": {
     "width": 256,
     "height": 256,
-    "sha256": "ad5d2f66f9ca89c110898e25ed32fc6d23ca0a657a023270898d0b787739cd9b"
+    "sha256": "4b0175098f5eac7e7fe4137a17a3b619c21782150520f1c279e72f0bbb00a161"
   },
   "input_check": {
     "status": "out_of_distribution",
-    "score": 182664.2109,
+    "score": 16386.7932,
     "threshold": 6776.2508
   },
   "prediction": {
-    "label": "normal",
-    "display_name": "Normal",
-    "confidence": 0.943249,
-    "margin": 0.889847,
+    "label": "squamous_cell_carcinoma",
+    "display_name": "Squamous cell carcinoma",
+    "confidence": 0.938876,
+    "margin": 0.888883,
     "probabilities": [
+      {
+        "label": "squamous_cell_carcinoma",
+        "display_name": "Squamous cell carcinoma",
+        "probability": 0.938876
+      },
       {
         "label": "normal",
         "display_name": "Normal",
-        "probability": 0.943249
+        "probability": 0.049993
       },
       {
         "label": "adenocarcinoma",
         "display_name": "Adenocarcinoma",
-        "probability": 0.053402
-      },
-      {
-        "label": "squamous_cell_carcinoma",
-        "display_name": "Squamous cell carcinoma",
-        "probability": 0.003349
+        "probability": 0.011131
       }
     ]
   },
   "detector": null,
+  "subtype": null,
   "review_recommended": true,
   "review_reasons": [
     "out_of_distribution"
   ],
   "warnings": [],
-  "latency_ms": 47.62,
+  "latency_ms": 91.94,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

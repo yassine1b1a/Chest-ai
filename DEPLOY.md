@@ -23,15 +23,19 @@ New-Secret   # -> SITE_PASSWORD
    | File | Role |
    |---|---|
    | `dino_head_ct.npz` + `dino_head_ct.json` | CT linear head, threshold and kNN guard (export of `training/dino_final.ipynb`) |
+   | `dino_subtype_ct.npz` + `dino_subtype_ct.json` (OPTIONAL) | CT subtype hint head (adenocarcinoma / large cell / squamous), export of `training/dino_subtype.ipynb`. Copied only if BOTH exist; if only one exists the build stops. The script prints `subtype head: included (provisional=...)` or `subtype head: NOT included, the app will have no CT subtype hint` |
    | `dinov2-base\` (`config.json`, `preprocessor_config.json`, `model.safetensors`, `README.md`, `PINNED_REVISION.txt`) | frozen encoder snapshot at the pinned revision (the `.cache` folder is not copied) |
    | `input_limits.json` | texture-check limits (blank/smooth image rejection) |
    | `model_hist.pt`, `labels_hist.json`, `ood_hist.npz` | histology classifier, metadata, guard |
+
+   **About the subtype head.** The CT stage that is validated is the malignant-vs-normal detector (one outside hospital, see above). The subtype head sits behind it and only runs on images the detector flags as malignant. It has been checked only inside the Kaggle dataset, because no outside data with subtype labels exists; its accuracy on other scans is unknown, so it is a hint, never a diagnosis. If the json says `provisional: true` (trained on a small local sample, no validation), do not deploy it beyond local testing: replace it with the export of `training/dino_subtype.ipynb` first, or leave both files out of `models\` so the Space has no subtype hint.
 
    Not shipped any more: `model_ct.pt`, `labels_ct.json`, `ood_ct.npz` (the old 4-class CT model). `models\README.md` says where each file comes from.
    `.safetensors` is an LFS rule in `deploy/space/.gitattributes` (the 330 MB file must go through git-lfs).
 2. huggingface.co → **New Space** → SDK **Docker** → Visibility **Private** → name it e.g. `chest-ai-backend`.
 3. Space **Settings → Variables and secrets → New secret**: `CHEST_API_KEY` = the first secret.
    (Optional later: `CHEST_REPORT_BACKEND=medgemma`, `CHEST_MEDGEMMA_URL`, `CHEST_MEDGEMMA_TOKEN`. Leave unset for the template reports.)
+   (Optional: the text-only AI reviewers need `CHEST_LLM_URL`, `CHEST_LLM_MODEL` and the secret `CHEST_LLM_TOKEN`. They send only a text summary of the results to that provider, never an image. Leave unset and the "Add AI reviewers" box shows "not configured". Test your provider first with `backend\tools\live_llm_check.py`.)
 4. Push the folder (needs `git` + `git-lfs`; use a **write** access token as the password):
    ```powershell
    git lfs install
@@ -40,7 +44,7 @@ New-Secret   # -> SITE_PASSWORD
    cd hf-space; git add -A; git commit -m "Deploy backend"; git push
    ```
 5. Wait for the build (first build installs transformers and PyTorch and copies ~350 MB of weights, several minutes). The Space is up when `…/health` answers
-   `{"status":"ok","models_loaded":["ct","histology"]}` (the schema version is now 1.5). A private Space needs the header `Authorization: Bearer <HF token>` even for `/health`.
+   `{"status":"ok","models_loaded":["ct","histology"]}` (the schema version is now 1.6). A private Space needs the header `Authorization: Bearer <HF token>` even for `/health`.
 6. Create a **read** access token (Settings → Access Tokens) -> this is `HF_TOKEN` for step 2. Direct URL of the Space: Space menu (⋮) →
    *Embed this Space* → *Direct URL*, e.g. `https://<user>-chest-ai-backend.hf.space`.
 

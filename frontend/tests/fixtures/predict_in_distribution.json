@@ -1,6 +1,6 @@
 {
-  "schema_version": "1.5",
-  "request_id": "61f593b18dd1439594fcbf9746d13434",
+  "schema_version": "1.7",
+  "request_id": "7d4601fb1ea6429fba7b119df1056819",
   "modality": "ct",
   "model": {
     "modality": "ct",
@@ -47,11 +47,12 @@
     "score": -7.741118,
     "threshold": 0.0
   },
+  "subtype": null,
   "review_recommended": false,
   "review_reasons": [],
   "warnings": [
     "uncalibrated_model"
   ],
-  "latency_ms": 264.31,
+  "latency_ms": 689.45,
   "disclaimer": "Research prototype for decision support only. Not a medical device and not a diagnosis. Results must be reviewed by a qualified clinician."
 }

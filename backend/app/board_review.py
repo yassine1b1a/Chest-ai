@@ -50,7 +50,7 @@ def _opinion_facts(o) -> dict[str, Any]:
         return d
     a = o.analysis
     p = a.prediction
-    d.update(label=p.label, display_name=p.display_name, calibrated=a.model.calibrated, review_flags=list(a.review_reasons), warnings=list(a.warnings),
+    d.update(display_name=p.display_name, calibrated=a.model.calibrated, review_flags=list(a.review_reasons), warnings=list(a.warnings),
              input_check={"status": a.input_check.status, "score": a.input_check.score, "threshold": a.input_check.threshold,
                           "window": a.input_check.window, "meaning": INPUT_CHECK_MEANING})
     if a.detector is not None:           # CT: the raw score only. The sigmoid "probability" is deliberately NOT given, so a model cannot quote it.
@@ -77,7 +77,7 @@ def build_packet(ctx: CaseContext) -> dict[str, Any]:
         "packet_version": PACKET_VERSION,
         "note": "Facts produced by validated software. You are given NO image. The CT detector score is not a probability.",
         "opinions": [_opinion_facts(o) for o in ctx.opinions],
-        "consensus": {"label": c.label, "display_name": c.display_name, "agreement": c.agreement, "review_required": c.review_required,
+        "consensus": {"display_name": c.display_name, "agreement": c.agreement, "review_required": c.review_required,
                       "review_reasons": list(c.review_reasons), "rationale": list(c.rationale)},
         "quality": [{"name": q.name, "status": q.status, "detail": q.detail} for q in ctx.quality.checks],
         "validation_evidence": evidence,
@@ -162,6 +162,13 @@ def _extract_json(text: str) -> dict[str, Any]:
     return obj
 
 
+_VALIDATION_WORDS = re.compile(r"\b(validat\w*|external|outside (?:source|dataset|hospital|test)s?)\b", re.I)
+
+
+def _about_validation(it: ReviewItem) -> bool:
+    return any(c.startswith("validation_evidence") for c in it.cites) or bool(_VALIDATION_WORDS.search(it.text))
+
+
 def _validate(name: str, text: str, packet: dict[str, Any]) -> tuple[list[ReviewItem], str | None]:
     obj = _extract_json(text)
     extra = set(obj) - {"items", "summary"}
@@ -182,6 +189,8 @@ def _validate(name: str, text: str, packet: dict[str, Any]) -> tuple[list[Review
         for c in it.cites:
             resolve(packet, c)
         items.append(it)
+    if name == "skeptic" and sum(_about_validation(it) for it in items) > 1:   # the prompt asks for one; a model that repeats itself gets the repair retry
+        raise ReviewError("at most one item may be about the outside validation: merge those items into one")
     summary = obj.get("summary")
     if name == "chair":
         if not isinstance(summary, str) or not 20 <= len(summary.strip()) <= 500:

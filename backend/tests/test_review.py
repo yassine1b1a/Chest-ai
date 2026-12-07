@@ -49,7 +49,7 @@ SKE = json.dumps({"items": [item("The CT detector score 3.89182 could be wrong o
 CHAIR = json.dumps({"summary": CONSENSUS, "items": [item("Which scanner produced this CT slice?", ["opinions[0].input_check.status"], "info")]})
 
 
-def bad(text, cites=("consensus.label",)):
+def bad(text, cites=("consensus.display_name",)):
     return json.dumps({"items": [item(text, list(cites))]})
 
 
@@ -85,6 +85,25 @@ def test_prompt_pins_severity_direction_and_validation_wording():
     assert "non-representative" in SYSTEM                        # named as a word NOT to add
     assert "at most one item" in TASKS["skeptic"] and "standing limits" in TASKS["auditor"]
     assert "original images or record" in TASKS["chair"]
+
+
+def test_packet_hides_the_internal_label_but_keeps_display_names():
+    case, _ = run(ok_script())
+    sent = case.review.sent_to_model
+    assert "label" not in sent["consensus"] and "label" not in sent["opinions"][0]
+    assert sent["consensus"]["display_name"] and sent["opinions"][0]["display_name"]
+
+
+def test_skeptic_with_two_validation_points_gets_the_repair_retry():
+    twice = json.dumps({"items": [
+        item("The CT detector score 3.89182 could be wrong on a new scanner.", ["opinions[0].detector.score"]),
+        item("Outside validation is limited.", ["quality[0].detail"]),
+        item("The external check used only two sources.", ["quality[0].detail"]),
+    ]})
+    case, fake = run(ok_script(skeptic=[twice, SKE]))
+    assert all(a.status == "ok" for a in case.review.agents)
+    assert fake.calls == ["auditor", "skeptic", "skeptic", "chair"]          # the repeat was rejected once, then the corrected answer was taken
+    assert len(case.review.agents[1].items) == 1
 
 
 def test_packet_says_which_way_the_input_check_distance_reads():

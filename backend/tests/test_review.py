@@ -77,6 +77,16 @@ def test_well_behaved_model_is_ok_and_flagged_text_only():
     assert fake.calls == ["auditor", "skeptic", "chair"]
 
 
+def test_prompt_pins_severity_direction_and_validation_wording():
+    from app.board_review import SYSTEM, TASKS
+
+    assert "`critical` ONLY when" in SYSTEM                      # standing limits are never critical
+    assert "LOWER is better" in SYSTEM and "ABOVE its threshold" in SYSTEM
+    assert "non-representative" in SYSTEM                        # named as a word NOT to add
+    assert "at most one item" in TASKS["skeptic"] and "standing limits" in TASKS["auditor"]
+    assert "original images or record" in TASKS["chair"]
+
+
 def test_packet_says_which_way_the_input_check_distance_reads():
     case, _ = run(ok_script())
     meaning = case.review.sent_to_model["opinions"][0]["input_check"]["meaning"]

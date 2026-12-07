@@ -289,6 +289,7 @@ function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]
           ) : (
             <>
               {a.summary && <p className="mt-1 leading-relaxed">{a.summary}</p>}
+              {a.items.length === 0 && !a.summary && <p className="mt-1 text-muted">Answered, and raised no points: it found nothing to flag in the evidence.</p>}
               <ul className="mt-2 space-y-2">
                 {a.items.map((it) => (
                   <li key={it.text} className="flex gap-2.5" title={`Based on: ${it.cites.join(", ")}`}>

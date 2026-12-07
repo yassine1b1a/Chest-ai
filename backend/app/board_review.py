@@ -191,6 +191,9 @@ def _validate(name: str, text: str, packet: dict[str, Any]) -> tuple[list[Review
         items.append(it)
     if name == "skeptic" and sum(_about_validation(it) for it in items) > 1:   # the prompt asks for one; a model that repeats itself gets the repair retry
         raise ReviewError("at most one item may be about the outside validation: merge those items into one")
+    if name == "auditor" and any(_about_validation(it) for it in items):       # the skeptic owns the validation point; the auditor checks the packet against itself
+        raise ReviewError("do not raise the outside validation or its detection rates (the skeptic covers that): report only fields that contradict each other, "
+                          "or something that should have been flagged and was not")
     summary = obj.get("summary")
     if name == "chair":
         if not isinstance(summary, str) or not 20 <= len(summary.strip()) <= 500:
@@ -228,9 +231,10 @@ SYSTEM = (
 )
 ITEM_SHAPE = '{"severity": "info" | "warn" | "critical", "text": "5-300 characters", "cites": ["packet.path", ...]}'
 TASKS = {
-    "auditor": ("You are the EVIDENCE AUDITOR. Find places where a claim in the packet is stronger than its validation evidence allows, where fields contradict each other, "
-                "or where something that should have been flagged is not. Compare consensus.display_name and its rationale with what the opinions and quality checks actually show. "
-                "Do not list the standing limits again; the other reviewers cover them. If the packet is consistent, return an empty list.\n"
+    "auditor": ("You are the EVIDENCE AUDITOR. Check the packet against itself: where fields contradict each other, where the consensus wording is stronger than the opinions and "
+                "quality checks beneath it show, or where something that should have been flagged (a review flag, a failed or warned check) was not. Do NOT mention the outside "
+                "validation, its detection rates or other standing limits (uncalibrated, single modality): the skeptic covers those. If nothing in the packet contradicts "
+                "itself, return an empty list; that is a good answer.\n"
                 f'Answer: {{"items": [{ITEM_SHAPE}, ...]}} with at most {MAX_ITEMS["auditor"]} items.'),
     "skeptic": ("You are the SKEPTIC. For each usable opinion, give the most plausible reasons it could be wrong, using only the packet (distribution shift, a score near its "
                 "threshold, an unvalidated hint, modalities that may come from different patients, rejected inputs). Skip a reason that does not apply: a score far above its "

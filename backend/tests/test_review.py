@@ -44,7 +44,7 @@ def item(text, cites, sev="warn"):
     return {"severity": sev, "text": text, "cites": cites}
 
 
-AUD = json.dumps({"items": [item("The CT result comes from one outside hospital check only, so it should be cross-checked.", ["opinions[0].calibrated", "validation_evidence.ct"])]})
+AUD = json.dumps({"items": [item("The consensus does not require review although the CT result is not calibrated.", ["consensus.review_required", "opinions[0].calibrated"])]})
 SKE = json.dumps({"items": [item("The CT detector score 3.89182 could be wrong on a new scanner.", ["opinions[0].detector.score", "validation_evidence.ct"])]})
 CHAIR = json.dumps({"summary": CONSENSUS, "items": [item("Which scanner produced this CT slice?", ["opinions[0].input_check.status"], "info")]})
 
@@ -85,6 +85,13 @@ def test_prompt_pins_severity_direction_and_validation_wording():
     assert "non-representative" in SYSTEM                        # named as a word NOT to add
     assert "at most one item" in TASKS["skeptic"] and "standing limits" in TASKS["auditor"]
     assert "original images or record" in TASKS["chair"]
+
+
+def test_auditor_that_raises_the_outside_validation_gets_the_repair_retry():
+    about_validation = json.dumps({"items": [item("Validation shows detection rates from 7% to 92%, so the label is weakly supported.", ["validation_evidence.ct"])]})
+    case, fake = run(ok_script(auditor=[about_validation, AUD]))
+    assert all(a.status == "ok" for a in case.review.agents)
+    assert fake.calls == ["auditor", "auditor", "skeptic", "chair"] and len(case.review.agents[0].items) == 1
 
 
 def test_packet_hides_the_internal_label_but_keeps_display_names():

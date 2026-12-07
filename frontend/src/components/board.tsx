@@ -291,10 +291,10 @@ function ReviewPanel({ review: r }: { review: NonNullable<CaseResponse["review"]
               {a.summary && <p className="mt-1 leading-relaxed">{a.summary}</p>}
               <ul className="mt-2 space-y-2">
                 {a.items.map((it) => (
-                  <li key={it.text} className="flex gap-2.5">
+                  <li key={it.text} className="flex gap-2.5" title={`Based on: ${it.cites.join(", ")}`}>
                     <span className={`mt-0.5 w-14 shrink-0 text-[11px] font-bold tracking-wide ${SEVERITY[it.severity][1]}`}>{SEVERITY[it.severity][0]}</span>
                     <span className="leading-relaxed">
-                      {it.text} <span className="font-mono text-xs text-muted">[{it.cites.join(", ")}]</span>
+                      {it.text}
                     </span>
                   </li>
                 ))}
